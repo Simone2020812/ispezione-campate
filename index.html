@@ -89,6 +89,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 0 #3b8bff88;animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #3b8bff88}70%{box-shadow:0 0 0 16px #3b8bff00}100%{box-shadow:0 0 0 0 #3b8bff00}}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + var(--sb));z-index:2000;background:#000e;color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:calc(100% - 24px);text-align:center}
+.sh-b button{white-space:normal;line-height:1.25;padding-block:8px;text-align:center}
+.sh-b button small{display:block;font-weight:500;font-size:12px;opacity:.75}
 table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{width:40%;padding-right:8px}
 .leaflet-tooltip.lbl{background:#111e;color:#fff;border:0;border-radius:5px;font:600 12px Inter,sans-serif;padding:1px 6px;box-shadow:none}.leaflet-tooltip.lbl::before{display:none}.leaflet-tooltip.lbl.ref{background:#ff7a00;color:#111}
 #tut ol{padding-left:20px;margin:0;display:flex;flex-direction:column;gap:8px}
@@ -344,7 +346,7 @@ function openMenu(){
     <button data-a="base" class="w">Mappa: ${base==='sat'?'satellite':'stradale'} (cambia)</button>
     <button data-a="power" class="w">${gPower.getLayers().length?'Nascondi linee elettriche':'Mostra linee elettriche (OpenStreetMap)'}</button>
     ${pwOnly!==null&&gPower.getLayers().length?'<button data-a="pwAll" class="w">Mostra tutte le linee OpenStreetMap</button>':''}
-    <button data-a="ref" class="w">Importa linea di riferimento (KML, KMZ, GeoJSON)</button>
+    <button data-a="ref" class="w">Importa linea di riferimento<small>file KML, KMZ o GeoJSON del committente</small></button>
     ${REF?`<button data-a="refVis">${refVis?'Nascondi':'Mostra'} riferimento</button><button data-a="refDel" class="dan">Rimuovi riferimento</button><p class="small w" style="margin:0">Riferimento: ${esc(REF.name)} · ${REF.lines.length} linee, ${REF.pts.length} punti</p>`:''}
     <button data-a="kml" class="pri">Scarica KML</button><button data-a="imp">Importa KML</button>
     <button data-a="geo">Scarica GeoJSON</button><button data-a="reset">Tutte da fare</button>
