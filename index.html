@@ -105,7 +105,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='4';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='5';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -214,8 +214,9 @@ function render(){
       });
     }
   });
-  const done=S.ps.filter(p=>p.done).length;
-  $('prog').innerHTML=`<b>${done}</b>/${S.ps.length} fatte`;
+  // si contano solo le postazioni con il mezzo posizionato sulla mappa
+  const placed=S.ps.filter(p=>p.lat!=null),done=placed.filter(p=>p.done).length;
+  $('prog').innerHTML=`<b>${done}</b>/${placed.length} fatte`;
 }
 let liveLayer=null;
 function liveZone(p){if(liveLayer)gEdit.removeLayer(liveLayer);liveLayer=L.polygon(p.poly,{color:p.color,weight:2,dashArray:'4 4',fill:false,interactive:false}).addTo(gEdit)}
@@ -308,8 +309,9 @@ function zoomTo(p){const pts=[...p.poly,...(p.lat!=null?[[p.lat,p.lng]]:[])];if(
 // ---- elenco ----
 function openList(){
   const me=myPos;
-  const ps=S.ps.slice().sort((a,b)=>a.n-b.n).filter(p=>listFilter==='all'||(listFilter==='done'?p.done:!p.done));
-  const done=S.ps.filter(p=>p.done).length,tot=S.ps.length;
+  const all=S.ps.slice().sort((a,b)=>a.n-b.n),placed=all.filter(p=>p.lat!=null),unplaced=all.filter(p=>p.lat==null);
+  const ps=placed.filter(p=>listFilter==='all'||(listFilter==='done'?p.done:!p.done));
+  const done=placed.filter(p=>p.done).length,tot=placed.length;
   $('shL').innerHTML=`<div class="sh-h"><h2>Elenco zone</h2><span class="prog"><b>${done}</b>/${tot} fatte</span><button data-a="close" aria-label="Chiudi">✕</button></div>
   <div class="sh-b">
     <div style="height:8px;border-radius:4px;background:var(--pan2);overflow:hidden"><div style="height:100%;width:${tot?done/tot*100:0}%;background:var(--ok)"></div></div>
@@ -317,12 +319,16 @@ function openList(){
     ${ps.length?ps.map(p=>`<button class="row" data-id="${p.id}"><span class="sw" style="--c:${p.color}"></span><span class="nm">${esc(p.name)}</span>
       <span class="small">${p.poly.length>=3?fmtA(area(p.poly)):'zona assente'}${me&&p.lat!=null?' · '+fmtM(dist(me,[p.lat,p.lng])):''}</span>
       ${p.lat==null?'<span class="badge nopos">Da posizionare</span>':p.done?'<span class="badge done">Fatta</span>':'<span class="badge todo">Da fare</span>'}</button>`).join(''):'<p class="small">Nessuna zona in questo elenco.</p>'}
+    ${unplaced.length?`<h3 class="small" style="margin:8px 0 0;font-weight:600">Senza posizione del mezzo (${unplaced.length}) · non contate</h3>
+      ${unplaced.map(p=>`<button class="row" data-id="${p.id}"><span class="sw" style="--c:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="badge nopos">Da posizionare</span></button>`).join('')}
+      <button class="dan" data-a="delUnplaced">Elimina le ${unplaced.length} postazioni senza posizione</button>`:''}
   </div>`;
   openSheet('shL');
 }
 $('shL').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.a==='close'){closeSheets();return}
+  if(b.dataset.a==='delUnplaced'){if(b.dataset.sure){const k=S.ps.filter(p=>p.lat==null).length;S.ps=S.ps.filter(p=>p.lat!=null);if(sel&&!byId(sel))sel=null;save();render();openList();msg(k+' postazioni eliminate')}else{b.dataset.sure=1;b.textContent='Sicuro? Tocca ancora per eliminarle'}return}
   if(b.dataset.f){listFilter=b.dataset.f;openList();return}
   if(b.dataset.id){const p=byId(b.dataset.id);openP(p.id);zoomTo(p)}
 });
@@ -363,7 +369,7 @@ function openTut(){
   <li><b>Elenco</b> mostra tutte le zone, fatte e da fare, nell'ordine di lavoro.</li>
   <li>Per cambiare il numero di una postazione (per esempio far diventare P1 la P6) apri la sua scheda e modifica <b>Numero</b>: le altre scorrono di conseguenza. <b>Prossima</b> segue questo ordine.</li>
   <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li></ol>
-  <p class="small">Novità: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <p class="small">Novità: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
