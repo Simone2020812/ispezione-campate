@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ispezione campate</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: strumento da campo, asciutto. IDEA: cartello di alta tensione + planimetria. PICTURE: la mappa con i corridoi.
+   COLOUR: asfalto scuro, giallo segnaletica, colori per postazione. TYPE: Barlow Condensed + Inter. LAYOUT: mappa a sinistra, schede postazioni a destra; su telefono mappa sopra. */
+:root{--bg:#15181c;--panel:#1d2126;--line:#2e343b;--ink:#eef1f4;--mut:#9aa4ae;--yel:#ffd21f;--red:#ff5a4a;--ok:#4cd27a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr);height:100vh}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;border-bottom:3px solid var(--yel);background:#0f1113}
+h1{font:700 26px/1 'Barlow Condensed',sans-serif;margin:0 auto 0 0;letter-spacing:.3px}
+h1 span{color:var(--yel)}
+#map{height:100%;background:#222;position:relative}
+aside{overflow:auto;padding:12px;border-left:1px solid var(--line)}
+button,select{font:600 14px Inter,sans-serif;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#262b31;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--yel)}button:focus-visible,input:focus-visible{outline:2px solid var(--yel);outline-offset:1px}
+button.pri{background:var(--yel);color:#111;border-color:var(--yel)}
+button.on{background:var(--red);border-color:var(--red);color:#fff}
+input{font:16px Inter,sans-serif;width:100%;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#111417;color:var(--ink)}
+input[type=number]{width:64px;text-align:right}
+.card{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:12px;margin-bottom:12px}
+.card.act{box-shadow:0 0 0 2px var(--yel)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.ttl{display:flex;gap:8px;align-items:center}
+.ttl input{font:700 20px 'Barlow Condensed',sans-serif;background:none;border:0;padding:0;min-height:30px}
+.lbl{color:var(--mut);font-size:13px}
+.stat{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.6}
+.stat b{color:var(--ink);font-weight:600;white-space:nowrap}
+.in{color:var(--ok)}.out{color:var(--red)}
+a{color:var(--yel)}
+.small{font-size:12px;color:var(--mut)}
+.tw{background:var(--c);color:#111;font:700 12px/22px Inter;width:22px;height:22px;border-radius:50%;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px #000a}
+.van{font-size:0;width:26px;height:26px;border-radius:6px;background:var(--c);border:3px solid #fff;box-shadow:0 1px 6px #000}
+.van::after{content:'';position:absolute;inset:6px;border-radius:2px;background:#111}
+#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:9999;max-width:90vw}
+textarea{width:100%;height:120px;background:#0b0d0f;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:12px monospace}
+@media(max-width:860px){body{grid-template-columns:1fr;grid-template-rows:auto 55vh auto;height:auto}aside{border-left:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ispezione <span>campate</span></h1>
+  <select id="base"><option value="sat">Satellite</option><option value="osm">Stradale</option></select>
+  <button id="addMode">+ Traliccio manuale</button>
+  <button id="addP">+ Postazione</button>
+  <label class="lbl">Fascia ±<input type="number" id="buf" min="5" max="200" value="25"> m</label>
+  <label class="lbl">Oltre ultimo traliccio <input type="number" id="ext" min="0" max="200" value="15"> m</label>
+  <button class="pri" id="kml">Scarica KML</button>
+  <button id="geo">GeoJSON</button>
+  <button id="imp">Importa KML</button><input type="file" id="impF" accept=".kml,application/vnd.google-earth.kml+xml,text/xml" hidden>
+</header>
+<div id="map"><div id="noTiles" style="display:none;position:absolute;inset:0;z-index:999;padding:24px;background:#15181ce6;color:#eef1f4;font:15px/1.5 Inter,sans-serif">
+<b style="color:#ffd21f;font-size:18px">La mappa non si carica in questa anteprima.</b><br>L'anteprima dei file blocca mappe e dati esterni. Scarica il file e aprilo con Chrome (sul telefono: Download → tieni premuto il file → Apri con → Chrome), oppure aprilo dal PC.</div></div>
+<aside>
+  <p class="small" style="margin-top:0">Per ogni postazione incolla le coordinate o il link lungo di Google Maps (apri il link breve, poi copia l'indirizzo dalla barra), poi premi <b>Trova tralicci</b>. Se avanti e indietro risultano invertiti premi <b>⇄</b>. Toccando un traliccio sulla mappa lo aggiungi o lo togli dalla postazione attiva. <b>Apri questo file con Chrome o Edge</b>: nell'anteprima dell'app la mappa e la ricerca dei tralicci non funzionano. Per passare il lavoro da un dispositivo all'altro usa <b>Scarica KML</b> su uno e <b>Importa KML</b> sull'altro: le postazioni con lo stesso nome vengono sostituite, le altre aggiunte.</p>
+  <div id="list"></div>
+  <details><summary class="small">Esporta come testo (se il download non parte)</summary><textarea id="out" readonly></textarea></details>
+</aside>
+<div id="msg"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const COLORS=['#ffd21f','#3ad0ff','#ff7ad9','#7dff6b','#ff9a3c','#b58cff','#ff5a4a','#4cf0c8'];
+const DEF=[
+ {name:'Postazione 1',link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6',nb:2,nf:2},
+ {name:'Postazione 2',link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',nb:3,nf:2,lat:44.471044,lng:12.128728},
+ {name:'Postazione 3',link:'https://maps.app.goo.gl/vgBgxoofm2seiFQr5',nb:0,nf:3},
+ {name:'Postazione 4',link:'https://maps.app.goo.gl/3qQ6guGgKEyXdais6',nb:2,nf:2},
+ {name:'Postazione 5',link:'https://maps.app.goo.gl/HvkaaRHDmxP2mSNDA',nb:0,nf:2}];
+const KEY='ispezioneCampate.v1';
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.ps){S={buf:25,ext:15,ps:DEF.map((d,i)=>({id:'p'+Date.now()+i,lat:null,lng:null,flip:false,lineIdx:0,towers:[],...d}))}}
+let active=S.ps[0]?.id, addMode=false;
+const cache={}; // id -> {chains:[...]}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=t=>{const m=document.getElementById('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',3500)};
+const col=i=>COLORS[i%COLORS.length];
+
+// ---------- geometria (metri locali) ----------
+const toXY=(o,p)=>[(p.lng-o.lng)*Math.cos(o.lat*Math.PI/180)*111320,(p.lat-o.lat)*110540];
+const toLL=(o,x,y)=>({lat:o.lat+y/110540,lng:o.lng+x/(Math.cos(o.lat*Math.PI/180)*111320)});
+const dist=(a,b)=>Math.hypot(...toXY(a,b));
+function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+function orderTowers(ts){
+  if(ts.length<3)return ts.slice();
+  const o=ts[0];let best=[0,1,-1];
+  for(let i=0;i<ts.length;i++)for(let j=i+1;j<ts.length;j++){const d=dist(ts[i],ts[j]);if(d>best[2])best=[i,j,d]}
+  const A=toXY(o,ts[best[0]]),B=toXY(o,ts[best[1]]),u=[B[0]-A[0],B[1]-A[1]];
+  return ts.slice().sort((p,q)=>{const P=toXY(o,p),Q=toXY(o,q);return (P[0]*u[0]+P[1]*u[1])-(Q[0]*u[0]+Q[1]*u[1])});
+}
+function corridor(ts,w,ext){
+  if(!ts.length)return null;
+  const o=ts[0];
+  if(ts.length===1){const r=w+ext,out=[];for(let k=0;k<32;k++){const a=k/32*2*Math.PI;out.push(toLL(o,Math.cos(a)*r,Math.sin(a)*r))}return out}
+  const P=ts.map(t=>toXY(o,t)),n=P.length;
+  const un=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;return[dx/L,dy/L]};
+  const d0=un(P[0],P[1]),d1=un(P[n-2],P[n-1]);
+  P[0]=[P[0][0]-d0[0]*ext,P[0][1]-d0[1]*ext];P[n-1]=[P[n-1][0]+d1[0]*ext,P[n-1][1]+d1[1]*ext];
+  const L=[],R=[];
+  for(let i=0;i<n;i++){
+    const segs=[];if(i>0)segs.push(un(P[i-1],P[i]));if(i<n-1)segs.push(un(P[i],P[i+1]));
+    const nm=segs.map(d=>[-d[1],d[0]]);let v=[nm.reduce((s,a)=>s+a[0],0),nm.reduce((s,a)=>s+a[1],0)];
+    const l=Math.hypot(...v)||1;v=[v[0]/l,v[1]/l];
+    const s=Math.min(w/Math.max(v[0]*nm[0][0]+v[1]*nm[0][1],.34),3*w);
+    L.push([P[i][0]+v[0]*s,P[i][1]+v[1]*s]);R.push([P[i][0]-v[0]*s,P[i][1]-v[1]*s]);
+  }
+  return L.concat(R.reverse()).map(p=>toLL(o,p[0],p[1]));
+}
+function inside(pt,poly){const o=poly[0],p=toXY(o,pt),Q=poly.map(q=>toXY(o,q));let c=false;for(let i=0,j=Q.length-1;i<Q.length;j=i++){const a=Q[i],b=Q[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+
+// ---------- parsing coordinate ----------
+function parseCoord(s){
+  s=decodeURIComponent(String(s||'')).replace(/\s+/g,' ');
+  let m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/(-?\d{1,2}\.\d{2,})\s*,\s*\+?\s*(-?\d{1,3}\.\d{2,})/);
+  if(!m)return null;const lat=+m[1],lng=+m[2];return Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;
+}
+
+// ---------- Overpass ----------
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function overpass(lat,lng,r){
+  const q=`[out:json][timeout:30];way(around:${r},${lat},${lng})[power~"^(line|minor_line)$"];out body geom;`;
+  let err;for(const u of OVP){try{const res=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(res.ok)return await res.json();err=res.status}catch(e){err=e.message}}
+  throw new Error('Overpass non raggiungibile ('+err+')');
+}
+function buildChains(ways,van){
+  // unisce le way che condividono gli estremi (stessa tensione), restituisce catene ordinate per distanza dal furgone
+  const W=ways.filter(w=>w.geometry&&w.nodes).map(w=>({id:w.id,tags:w.tags||{},pts:w.nodes.map((id,i)=>({id,lat:w.geometry[i].lat,lng:w.geometry[i].lon}))}));
+  const used=new Set(),chains=[];
+  for(const w of W){
+    if(used.has(w.id))continue;used.add(w.id);let pts=w.pts.slice();
+    const volt=w.tags.voltage;let grow=true;
+    while(grow){grow=false;
+      for(const x of W){if(used.has(x.id)||x.tags.voltage!==volt)continue;
+        const a=pts[0].id,b=pts[pts.length-1].id,xa=x.pts[0].id,xb=x.pts[x.pts.length-1].id;
+        if(b===xa){pts=pts.concat(x.pts.slice(1))}else if(b===xb){pts=pts.concat(x.pts.slice().reverse().slice(1))}
+        else if(a===xb){pts=x.pts.slice(0,-1).concat(pts)}else if(a===xa){pts=x.pts.slice().reverse().slice(0,-1).concat(pts)}else continue;
+        used.add(x.id);grow=true;}
+    }
+    const t=w.tags;const P=pts.map(p=>toXY(van,p));let best=1e12,k=0;
+    for(let i=0;i<P.length-1;i++){const d=segDist([0,0],P[i],P[i+1]);if(d<best){best=d;k=i}}
+    chains.push({pts,k,d:best,label:[t.name,t.ref,t.voltage&&(+t.voltage/1000)+' kV',t.operator].filter(Boolean).join(' · ')||'linea '+w.id});
+  }
+  return chains.filter(c=>c.pts.length>1).sort((a,b)=>a.d-b.d);
+}
+function autoSelect(p){
+  const c=cache[p.id];if(!c||!c.chains.length)return;
+  const ch=c.chains[p.lineIdx%c.chains.length],k=ch.k,n=ch.pts.length;
+  const lo=p.flip?k-p.nf+1:k-p.nb+1,hi=p.flip?k+p.nb:k+p.nf;
+  p.towers=ch.pts.slice(Math.max(0,lo),Math.min(n,hi+1)).map(t=>({id:t.id,lat:t.lat,lng:t.lng}));
+  if(lo<0||hi>=n)msg('La linea caricata finisce prima: controlla e aggiungi i tralicci mancanti a mano.');
+}
+
+// ---------- mappa ----------
+const map=L.map('map',{zoomControl:true}).setView([44.47,12.13],13);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Esri World Imagery'});
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
+sat.addTo(map);
+let tileOk=false,tileErr=0;
+const onLoad=()=>{tileOk=true;document.getElementById('noTiles').style.display='none'};
+const onErr=()=>{tileErr++;if(!tileOk&&tileErr>3)document.getElementById('noTiles').style.display='block'};
+[sat,osm].forEach(l=>{l.on('tileload',onLoad);l.on('tileerror',onErr)});
+setTimeout(()=>{if(!tileOk)document.getElementById('noTiles').style.display='block'},6000);
+document.getElementById('base').onchange=e=>{map.removeLayer(sat);map.removeLayer(osm);(e.target.value==='sat'?sat:osm).addTo(map)};
+const lines=L.layerGroup().addTo(map),draw=L.layerGroup().addTo(map);
+
+function toggleTower(t){
+  const p=S.ps.find(x=>x.id===active);if(!p)return msg('Seleziona prima una postazione');
+  const i=p.towers.findIndex(x=>x.id===t.id);
+  if(i>=0)p.towers.splice(i,1);else p.towers.push({id:t.id,lat:t.lat,lng:t.lng,custom:t.custom});
+  save();render();
+}
+map.on('click',e=>{if(!addMode)return;toggleTower({id:'m'+Date.now(),lat:e.latlng.lat,lng:e.latlng.lng,custom:true})});
+
+function render(){
+  S.buf=+document.getElementById('buf').value||25;S.ext=+document.getElementById('ext').value||0;
+  lines.clearLayers();draw.clearLayers();
+  S.ps.forEach((p,i)=>{
+    const c=col(i),isA=p.id===active;
+    (cache[p.id]?.chains||[]).forEach((ch,ci)=>{
+      const sel=ci===p.lineIdx%cache[p.id].chains.length;
+      L.polyline(ch.pts.map(t=>[t.lat,t.lng]),{color:sel?c:'#ffffff',weight:sel?2:1.5,opacity:sel?.9:.5,dashArray:sel?null:'4 6'}).bindTooltip(ch.label).addTo(lines);
+      ch.pts.forEach(t=>L.circleMarker([t.lat,t.lng],{radius:7,color:'#fff',weight:1.5,fillColor:'#333',fillOpacity:.85}).on('click',ev=>{L.DomEvent.stopPropagation(ev);toggleTower(t)}).addTo(lines));
+    });
+    const ts=orderTowers(p.towers),poly=corridor(ts,S.buf,S.ext);
+    if(poly)L.polygon(poly.map(q=>[q.lat,q.lng]),{color:c,weight:isA?3:2,fillColor:c,fillOpacity:.18}).addTo(draw);
+    if(ts.length>1)L.polyline(ts.map(t=>[t.lat,t.lng]),{color:c,weight:3}).addTo(draw);
+    ts.forEach((t,j)=>L.marker([t.lat,t.lng],{icon:L.divIcon({className:'',html:`<div class="tw" style="--c:${c}">${j+1}</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).on('click',ev=>{L.DomEvent.stopPropagation(ev);active=p.id;toggleTower(t)}).bindTooltip(`${esc(p.name)} · T${j+1}${t.custom?' (manuale)':''}`).addTo(draw));
+    if(p.lat!=null){
+      L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="van" style="--c:${c}"></div>`,iconSize:[26,26],iconAnchor:[13,13]})})
+       .bindTooltip(esc(p.name)+' · furgone').on('dragend',e=>{const ll=e.target.getLatLng();p.lat=+ll.lat.toFixed(6);p.lng=+ll.lng.toFixed(6);save();render()}).addTo(draw);
+    }
+  });
+  renderList();
+}
+function stats(p){
+  const ts=orderTowers(p.towers);if(!ts.length)return '<span class="small">Nessun traliccio selezionato</span>';
+  const spans=ts.slice(1).map((t,j)=>Math.round(dist(ts[j],t)));
+  let s=`<b>${ts.length}</b> tralicci · <b>${spans.length}</b> campate`;
+  if(spans.length)s+=` · lunghezza <b>${spans.reduce((a,b)=>a+b,0)} m</b> (${spans.join(' + ')})`;
+  if(p.lat!=null){const v={lat:p.lat,lng:p.lng},far=Math.round(Math.max(...ts.map(t=>dist(v,t))));const poly=corridor(ts,S.buf,S.ext);
+    s+=`<br>Traliccio più lontano dal furgone: <b>${far} m</b> · furgone ${poly&&inside(v,poly)?'<span class="in">dentro l\'area</span>':'<span class="out">fuori dall\'area</span>'}`}
+  return s;
+}
+function renderList(){
+  document.getElementById('list').innerHTML=S.ps.map((p,i)=>`
+  <div class="card ${p.id===active?'act':''}" style="--c:${col(i)}" data-id="${p.id}">
+    <div class="ttl"><input data-f="name" value="${esc(p.name)}" aria-label="Nome postazione"><button data-a="del" title="Elimina" aria-label="Elimina">✕</button></div>
+    <div class="row"><input data-f="coord" placeholder="lat, lng oppure link lungo Google Maps" value="${p.lat!=null?p.lat+', '+p.lng:''}"></div>
+    ${p.link?`<div class="small" style="margin-top:4px">Link originale: <a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.link.replace('https://',''))}</a></div>`:''}
+    <div class="row"><span class="lbl">Indietro</span><input type="number" min="0" max="10" data-f="nb" value="${p.nb}"><span class="lbl">Avanti</span><input type="number" min="0" max="10" data-f="nf" value="${p.nf}">
+      <button data-a="flip" title="Inverti avanti/indietro">⇄</button></div>
+    <div class="row"><button class="pri" data-a="find">Trova tralicci</button>${cache[p.id]?.chains.length>1?`<button data-a="next">Linea vicina (${p.lineIdx%cache[p.id].chains.length+1}/${cache[p.id].chains.length})</button>`:''}<button data-a="zoom">Centra</button><button data-a="clr">Svuota</button></div>
+    ${cache[p.id]?.chains.length?`<div class="small" style="margin-top:6px">${esc(cache[p.id].chains[p.lineIdx%cache[p.id].chains.length].label)}</div>`:''}
+    <div class="stat">${stats(p)}</div>
+  </div>`).join('');
+}
+const list=document.getElementById('list');
+list.addEventListener('focusin',e=>{const c=e.target.closest('.card');if(c&&active!==c.dataset.id){active=c.dataset.id;document.querySelectorAll('.card').forEach(x=>x.classList.toggle('act',x.dataset.id===active))}});
+list.addEventListener('change',e=>{
+  const c=e.target.closest('.card');if(!c)return;const p=S.ps.find(x=>x.id===c.dataset.id),f=e.target.dataset.f;
+  if(f==='name')p.name=e.target.value;
+  if(f==='nb'||f==='nf'){p[f]=Math.max(0,+e.target.value||0);if(cache[p.id])autoSelect(p)}
+  if(f==='coord'){const ll=parseCoord(e.target.value);if(!ll){msg('Coordinate non riconosciute. Incolla “44.47, 12.12” o il link lungo.');return}p.lat=ll.lat;p.lng=ll.lng;map.setView([p.lat,p.lng],16)}
+  save();render();
+});
+list.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const c=b.closest('.card'),p=S.ps.find(x=>x.id===c.dataset.id);active=p.id;
+  const a=b.dataset.a;
+  if(a==='del'){if(b.dataset.sure){S.ps=S.ps.filter(x=>x!==p);active=S.ps[0]?.id}else{b.dataset.sure=1;b.textContent='Elimina?';return}}
+  if(a==='flip'){p.flip=!p.flip;if(cache[p.id])autoSelect(p);else msg('Prima premi “Trova tralicci”')}
+  if(a==='next'){p.lineIdx++;autoSelect(p)}
+  if(a==='clr')p.towers=[];
+  if(a==='zoom'){const pts=[...p.towers.map(t=>[t.lat,t.lng]),...(p.lat!=null?[[p.lat,p.lng]]:[])];if(pts.length)map.fitBounds(pts,{padding:[40,40],maxZoom:17})}
+  if(a==='find'){
+    if(p.lat==null)return msg('Inserisci prima la posizione del furgone');
+    b.textContent='Cerco…';b.disabled=true;
+    try{const r=Math.max(1500,(Math.max(p.nb,p.nf)+1)*500);const j=await overpass(p.lat,p.lng,r);
+      const chains=buildChains(j.elements||[],{lat:p.lat,lng:p.lng});cache[p.id]={chains};p.lineIdx=0;
+      if(!chains.length)msg('Nessuna linea mappata qui: aggiungi i tralicci con “+ Traliccio manuale”.');else{autoSelect(p);msg(chains.length+' linee trovate, selezionata la più vicina.')}
+      const pts=p.towers.map(t=>[t.lat,t.lng]).concat([[p.lat,p.lng]]);map.fitBounds(pts,{padding:[40,40],maxZoom:17});
+    }catch(err){msg(err.message)}
+  }
+  save();render();
+});
+document.getElementById('addP').onclick=()=>{const p={id:'p'+Date.now(),name:'Postazione '+(S.ps.length+1),lat:null,lng:null,nb:2,nf:2,flip:false,lineIdx:0,towers:[]};S.ps.push(p);active=p.id;save();render()};
+document.getElementById('addMode').onclick=e=>{addMode=!addMode;e.target.classList.toggle('on',addMode);e.target.textContent=addMode?'Tocca la mappa per aggiungere…':'+ Traliccio manuale';map.getContainer().style.cursor=addMode?'crosshair':''};
+['buf','ext'].forEach(id=>{const el=document.getElementById(id);el.value=S[id];el.onchange=()=>{save();render()}});
+
+// ---------- export ----------
+function kmlColor(hex,a){const h=hex.replace('#','');return a+h.slice(4,6)+h.slice(2,4)+h.slice(0,2)}
+function buildKML(){
+  const x=esc;let st='',body='';
+  S.ps.forEach((p,i)=>{const c=col(i);
+    st+=`<Style id="s${i}"><IconStyle><color>${kmlColor(c,'ff')}</color><scale>1.2</scale></IconStyle><LineStyle><color>${kmlColor(c,'ff')}</color><width>3</width></LineStyle><PolyStyle><color>${kmlColor(c,'55')}</color></PolyStyle></Style>`;
+    const ts=orderTowers(p.towers),poly=corridor(ts,S.buf,S.ext);
+    body+=`<Folder><name>${x(p.name)}</name>`;
+    if(p.lat!=null)body+=`<Placemark><name>${x(p.name)} - furgone</name><description>Indietro ${p.nb}, avanti ${p.nf}</description><styleUrl>#s${i}</styleUrl><Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`;
+    if(poly)body+=`<Placemark><name>${x(p.name)} - area campate</name><styleUrl>#s${i}</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${poly.concat([poly[0]]).map(q=>q.lng.toFixed(7)+','+q.lat.toFixed(7)+',0').join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+    if(ts.length>1)body+=`<Placemark><name>${x(p.name)} - asse linea</name><styleUrl>#s${i}</styleUrl><LineString><coordinates>${ts.map(t=>t.lng+','+t.lat+',0').join(' ')}</coordinates></LineString></Placemark>`;
+    ts.forEach((t,j)=>body+=`<Placemark><name>${x(p.name)} - T${j+1}</name><styleUrl>#s${i}</styleUrl><Point><coordinates>${t.lng},${t.lat},0</coordinates></Point></Placemark>`);
+    body+='</Folder>';
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Ispezione campate</name>${st}${body}</Document></kml>`;
+}
+function buildGeo(){
+  const f=[];S.ps.forEach(p=>{const ts=orderTowers(p.towers),poly=corridor(ts,S.buf,S.ext);
+    if(p.lat!=null)f.push({type:'Feature',properties:{postazione:p.name,tipo:'furgone',indietro:p.nb,avanti:p.nf},geometry:{type:'Point',coordinates:[p.lng,p.lat]}});
+    if(poly)f.push({type:'Feature',properties:{postazione:p.name,tipo:'area'},geometry:{type:'Polygon',coordinates:[poly.concat([poly[0]]).map(q=>[q.lng,q.lat])]}});
+    ts.forEach((t,j)=>f.push({type:'Feature',properties:{postazione:p.name,tipo:'traliccio',n:j+1},geometry:{type:'Point',coordinates:[t.lng,t.lat]}}))});
+  return JSON.stringify({type:'FeatureCollection',features:f},null,1);
+}
+function download(name,txt,type){
+  document.getElementById('out').value=txt;
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){msg('Download bloccato: copia il testo in fondo al pannello')}
+}
+document.getElementById('kml').onclick=()=>download('ispezione_campate.kml',buildKML(),'application/vnd.google-earth.kml+xml');
+document.getElementById('geo').onclick=()=>download('ispezione_campate.geojson',buildGeo(),'application/geo+json');
+
+
+// ---------- import KML ----------
+function importKML(txt){
+  const doc=new DOMParser().parseFromString(txt,'application/xml');
+  if(doc.querySelector('parsererror'))throw new Error('File KML non leggibile');
+  const get=(el,t)=>el.getElementsByTagName(t)[0];
+  const folders=[...doc.getElementsByTagName('Folder')];
+  const groups=folders.length?folders.map(f=>({name:(get(f,'name')?.textContent||'').trim(),pms:[...f.getElementsByTagName('Placemark')]})):[{name:'',pms:[...doc.getElementsByTagName('Placemark')]}];
+  let n=0;
+  groups.forEach(g=>{
+    const p={id:'p'+Date.now()+Math.random().toString(36).slice(2,6),name:g.name||('Postazione '+(S.ps.length+1)),lat:null,lng:null,nb:2,nf:2,flip:false,lineIdx:0,towers:[]};
+    const tw=[];
+    g.pms.forEach(pm=>{
+      const nm=(get(pm,'name')?.textContent||'').trim(),pt=get(pm,'Point');if(!pt)return;
+      const c=(get(pt,'coordinates')?.textContent||'').trim().split(/[\s]+/)[0].split(',');
+      const lng=+c[0],lat=+c[1];if(!isFinite(lat)||!isFinite(lng))return;
+      if(/furgone/i.test(nm)){p.lat=lat;p.lng=lng;const d=get(pm,'description')?.textContent||'';const m=d.match(/indietro\s*(\d+).*avanti\s*(\d+)/i);if(m){p.nb=+m[1];p.nf=+m[2]}}
+      else{const m=nm.match(/T(\d+)\s*$/);tw.push({o:m?+m[1]:tw.length+1,t:{id:'k'+Date.now()+Math.random().toString(36).slice(2,8),lat,lng,custom:true}})}
+    });
+    if(p.lat==null&&!tw.length)return;
+    p.towers=tw.sort((a,b)=>a.o-b.o).map(x=>x.t);
+    const i=S.ps.findIndex(x=>x.name===p.name);
+    if(i>=0){p.id=S.ps[i].id;p.link=S.ps[i].link;delete cache[p.id];S.ps[i]=p}else S.ps.push(p);
+    n++;
+  });
+  return n;
+}
+document.getElementById('imp').onclick=()=>document.getElementById('impF').click();
+document.getElementById('impF').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const n=importKML(await f.text());save();render();msg(n?n+' postazioni importate':'Nessuna postazione trovata nel file')}catch(err){msg(err.message)}
+  e.target.value='';
+};
+
+render();
+const first=S.ps.find(p=>p.lat!=null);if(first)map.setView([first.lat,first.lng],15);
+}
+</script>
+</body>
+</html>
