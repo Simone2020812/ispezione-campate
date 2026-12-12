@@ -24,6 +24,7 @@ button.dan{color:var(--red)}
 button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 button:disabled{opacity:.45;cursor:default}
 input{font:16px Inter,sans-serif;width:100%;min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#0d1013;color:var(--ink)}
+select{font:16px Inter,sans-serif;width:100%;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:#0d1013;color:var(--ink)}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .small{font-size:13px;color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -37,8 +38,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .chip{background:#111417e8;border:1px solid var(--line);border-radius:12px;padding:6px 12px;display:flex;gap:10px;align-items:center;backdrop-filter:blur(6px)}
 .chip h1{font:700 22px/1 'Barlow Condensed',sans-serif;margin:0;white-space:nowrap}.chip h1 span{color:var(--yel)}
 .prog{font-size:13px;color:var(--mut);white-space:nowrap}.prog b{color:var(--ok)}
-#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + var(--st));z-index:1001;background:var(--yel);color:#111;border-radius:12px;padding:8px 8px 8px 14px;display:none;gap:10px;align-items:center;font-weight:600;max-width:calc(100% - 24px);box-shadow:0 4px 16px #0008}
-#hint button{min-height:38px;background:#111;color:var(--yel);border-color:#111}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--hintB,calc(84px + var(--sb)));z-index:1003;background:var(--yel);color:#111;border-radius:999px;padding:4px 4px 4px 14px;display:none;gap:8px;align-items:center;font:600 14px/1.2 Inter,sans-serif;width:max-content;max-width:calc(100% - 20px);box-shadow:0 3px 12px #0009}
+#hintT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hint button{min-height:34px;padding:0 14px;border-radius:999px;background:#111;color:var(--yel);border-color:#111;font-size:14px}
 #route{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + var(--st));z-index:1000;background:var(--pan);border:1px solid var(--line);border-left:6px solid var(--c,var(--blue));border-radius:12px;padding:10px 12px;display:none;gap:10px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 24px);box-shadow:0 4px 16px #0008}
 #route .t{font:700 20px 'Barlow Condensed',sans-serif}
 #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--sb));z-index:1000;display:flex;gap:6px;padding:6px;background:#111417ee;border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 22px #000a;max-width:calc(100% - 16px)}
@@ -93,6 +95,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <section class="sheet" id="shP" aria-label="Postazione"></section>
 <section class="sheet" id="shL" aria-label="Elenco zone"></section>
 <section class="sheet" id="shM" aria-label="Menu"></section>
+<section class="sheet" id="shR" aria-label="Percorso"></section>
 <section class="sheet" id="tut" aria-label="Guida"></section>
 <input type="file" id="impF" accept=".kml,application/vnd.google-earth.kml+xml,text/xml" hidden>
 <div id="msg"></div>
@@ -102,7 +105,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='3';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='4';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -223,15 +226,22 @@ map.on('click',e=>{
     let p=sel&&byId(sel);
     if(!p||p.lat!=null){S.seq++;p=newP(S.seq);S.ps.push(p)}
     p.lat=+pt[0].toFixed(6);p.lng=+pt[1].toFixed(6);sel=p.id;save();
-    setMode('zone',`${p.name}: tocca la mappa per mettere i vertici della zona`);openP(p.id,true);return;
+    setMode('zone',`${p.name} · tocca la mappa per i vertici`);openP(p.id,true);return;
   }
   if(mode==='zone'){const p=byId(sel);if(!p)return;selV=insertVertex(p.poly,pt);save();render();openP(p.id,true);return}
   if(mode==='move'){const p=byId(sel);if(!p)return;p.lat=+pt[0].toFixed(6);p.lng=+pt[1].toFixed(6);save();render();openP(p.id,true);return}
 });
 
 // ================= pannelli =================
-function closeSheets(){['shP','shL','shM','tut'].forEach(i=>$(i).classList.remove('open'))}
-function openSheet(id){closeSheets();$(id).classList.add('open')}
+const SHEETS=['shP','shL','shM','shR','tut'];
+function placeHint(){
+  const open=SHEETS.map(i=>$(i)).find(el=>el.classList.contains('open'));
+  const mobile=innerWidth<900;
+  document.documentElement.style.setProperty('--hintB',open&&mobile?(open.offsetHeight+8)+'px':'calc(84px + var(--sb))');
+}
+const sheetRO=new ResizeObserver(placeHint);SHEETS.forEach(i=>sheetRO.observe($(i)));addEventListener('resize',placeHint);
+function closeSheets(){SHEETS.forEach(i=>$(i).classList.remove('open'));placeHint()}
+function openSheet(id){closeSheets();$(id).classList.add('open');placeHint()}
 
 function openP(id,keepMode){
   const p=byId(id);if(!p)return;
@@ -240,7 +250,7 @@ function openP(id,keepMode){
   const st=p.lat==null?'<span class="badge nopos">Mezzo da posizionare</span>':p.done?'<span class="badge done">Fatta</span>':'<span class="badge todo">Da fare</span>';
   let body='';
   if(mode==='zone'){
-    body=`<p class="small" style="margin:0">Tocca la mappa per aggiungere un vertice: viene inserito sul lato più vicino. Trascina un vertice per spostarlo. Tocca un vertice per selezionarlo ed eliminarlo (per esempio per togliere una campata).</p>
+    body=`<p class="small" style="margin:0">Tocca la mappa: il vertice va sul lato più vicino. Trascina per spostare, tocca un vertice per selezionarlo.</p>
     <div class="grid"><button class="dan" data-a="delV" ${selV<0?'disabled':''}>Elimina vertice</button><button class="dan" data-a="clrZ" ${p.poly.length?'':'disabled'}>Cancella zona</button>
     <button class="pri w" data-a="endMode">Fine modifica</button></div>`;
   }else if(mode==='move'){
@@ -250,7 +260,7 @@ function openP(id,keepMode){
     <div class="grid">
       <button data-a="zone" ${p.lat==null?'disabled':''}>${p.poly.length?'Modifica zona':'Disegna zona'}</button>
       <button data-a="move">${p.lat==null?'Posiziona mezzo':'Sposta mezzo'}</button>
-      <button data-a="go" ${p.lat==null?'disabled':''}>Percorso qui</button>
+      <button data-a="go" ${p.lat==null?'disabled':''}>Percorso</button>
       <button data-a="zoom" ${p.lat==null&&!p.poly.length?'disabled':''}>Centra</button>
     </div>
     <div class="grid"><label class="small">Numero (ordine di lavoro)<input type="number" inputmode="numeric" min="1" max="${S.ps.length}" data-f="num" value="${S.ps.slice().sort((a,b)=>a.n-b.n).indexOf(p)+1}"></label>
@@ -268,12 +278,12 @@ $('shP').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const p=byId(sel);if(!p)return;const a=b.dataset.a;
   if(a==='close'){closeSheets();sel=null;setMode('idle');return}
   if(a==='done'){p.done=!p.done;p.doneAt=p.done?Date.now():null;save();render();openP(p.id);if(p.done){const n=nextTarget();msg(n?`Fatta. Prossima: ${n.name} (premi Prossima)`:'Tutte le zone sono fatte')}return}
-  if(a==='zone'){setMode('zone',`${p.name}: tocca la mappa per i vertici della zona`);openP(p.id,true);return}
+  if(a==='zone'){setMode('zone',`${p.name} · tocca la mappa per i vertici`);openP(p.id,true);return}
   if(a==='move'){setMode(p.lat==null?'place':'move',p.lat==null?`Tocca la mappa dove metti il mezzo ${p.name}`:`Sposta il mezzo ${p.name}: trascinalo o tocca il nuovo punto`);openP(p.id,true);return}
   if(a==='endMode'){setMode('idle');openP(p.id);return}
   if(a==='delV'){if(selV>=0){p.poly.splice(selV,1);selV=-1;save();render();openP(p.id,true)}return}
   if(a==='clrZ'){if(b.dataset.sure){p.poly=[];selV=-1;save();render();openP(p.id,true)}else{b.dataset.sure=1;b.textContent='Sicuro? Tocca ancora'}return}
-  if(a==='go'){routeTo(p);return}
+  if(a==='go'){openRoute(null,p.id);return}
   if(a==='zoom'){zoomTo(p);return}
   if(a==='del'){if(b.dataset.sure){S.ps=S.ps.filter(x=>x!==p);sel=null;save();closeSheets();setMode('idle')}else{b.dataset.sure=1;b.textContent='Sicuro? Tocca ancora per eliminare'}return}
 });
@@ -346,13 +356,14 @@ function openTut(){
   $('tut').innerHTML=`<div class="sh-h"><h2>Come si usa</h2><button data-a="close" aria-label="Chiudi">✕</button></div><div class="sh-b"><ol>
   <li><b>Postazione</b>: tocca il pulsante, poi tocca la mappa dove metti il mezzo. Riceve un nome (P1, P2…) e un colore.</li>
   <li>Subito dopo tocca la mappa sui vertici della zona delle campate. Ogni vertice nuovo si inserisce sul lato più vicino. Premi <b>Fine</b>.</li>
-  <li>Tocca il mezzo per aprire la sua scheda: <b>Segna campate come fatte</b>, <b>Modifica zona</b> (trascina o elimina vertici, per esempio per togliere una campata), <b>Sposta mezzo</b>, <b>Percorso qui</b>.</li>
+  <li>Tocca il mezzo per aprire la sua scheda: <b>Segna campate come fatte</b>, <b>Modifica zona</b> (trascina o elimina vertici, per esempio per togliere una campata), <b>Sposta mezzo</b>, <b>Percorso</b>.</li>
   <li><b>Io</b> mostra la tua posizione in diretta (la prima volta il browser chiede il permesso).</li>
+  <li><b>Percorso</b> (dalla scheda di una postazione): scegli dai menu a tendina la partenza (la tua posizione o un'altra postazione, per esempio P1) e l'arrivo (per esempio P3).</li>
   <li><b>Prossima</b> trova la prossima zona da fare e disegna il percorso; <b>Naviga con Google Maps</b> apre la navigazione vocale.</li>
   <li><b>Elenco</b> mostra tutte le zone, fatte e da fare, nell'ordine di lavoro.</li>
   <li>Per cambiare il numero di una postazione (per esempio far diventare P1 la P6) apri la sua scheda e modifica <b>Numero</b>: le altre scorrono di conseguenza. <b>Prossima</b> segue questo ordine.</li>
   <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li></ol>
-  <p class="small">Novità: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <p class="small">Novità: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
@@ -380,13 +391,38 @@ function nextTarget(){
   const last=cand.filter(p=>p.done&&p.doneAt).sort((a,b)=>b.doneAt-a.doneAt)[0];
   return (last&&todo.find(p=>p.n>last.n))||todo[0];
 }
-async function routeTo(p){
+// pannello percorso: partenza (la mia posizione o una postazione) e arrivo da menu a tendina
+let routeFrom='me';
+function openRoute(fromId,toId){
+  const placed=S.ps.filter(p=>p.lat!=null).sort((a,b)=>a.n-b.n);
+  if(!placed.length){msg('Nessuna postazione sulla mappa');return}
+  if(fromId!==null&&fromId!==undefined)routeFrom=fromId;
+  if(routeFrom!=='me'&&!byId(routeFrom))routeFrom='me';
+  const to=toId||sel||placed[0].id;
+  const opt=(v,t,cur)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(t)}</option>`;
+  $('shR').innerHTML=`<div class="sh-h"><h2>Percorso</h2><button data-a="close" aria-label="Chiudi">✕</button></div>
+  <div class="sh-b"><div class="grid">
+    <label class="small">Partenza<select id="rFrom">${opt('me','La mia posizione',routeFrom)}${placed.map(p=>opt(p.id,p.name+(p.done?' (fatta)':''),routeFrom)).join('')}</select></label>
+    <label class="small">Arrivo<select id="rTo">${placed.map(p=>opt(p.id,p.name+(p.done?' (fatta)':''),to)).join('')}</select></label>
+    <button class="w" data-a="swap">Inverti partenza e arrivo</button>
+    <button class="pri w" data-a="show">Mostra percorso</button></div></div>`;
+  openSheet('shR');
+}
+$('shR').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(a==='close'){closeSheets();return}
+  const f=$('rFrom').value,t=$('rTo').value;
+  if(a==='swap'){if(f==='me'){msg('“La mia posizione” può essere solo la partenza');return}openRoute(t,f);return}
+  if(a==='show'){if(f===t){msg('Partenza e arrivo sono uguali');return}routeFrom=f;routeTo(byId(t),f)}
+});
+async function routeTo(p,fromId='me'){
   sel=p.id;render();closeSheets();
-  const dest=[p.lat,p.lng];
-  $('routeG').href=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
-  $('route').style.setProperty('--c',p.color);$('routeT').textContent='Verso '+p.name;$('routeS').textContent='Cerco la tua posizione…';$('route').style.display='flex';
+  const dest=[p.lat,p.lng],fp=fromId!=='me'?byId(fromId):null;
+  $('routeG').href=`https://www.google.com/maps/dir/?api=1${fp?`&origin=${fp.lat},${fp.lng}`:''}&destination=${p.lat},${p.lng}&travelmode=driving`;
+  $('route').style.setProperty('--c',p.color);$('routeT').textContent=(fp?fp.name+' → ':'Verso ')+p.name;$('routeS').textContent=fp?'Calcolo il percorso…':'Cerco la tua posizione…';$('route').style.display='flex';
   gRoute.clearLayers();
-  let from=await waitPos(10000),fromTxt='dalla tua posizione';
+  let from,fromTxt;
+  if(fp){from=[fp.lat,fp.lng];fromTxt=''}else{from=await waitPos(10000);fromTxt='dalla tua posizione'}
   if(!from){const last=S.ps.filter(x=>x.done&&x.lat!=null&&x.id!==p.id).sort((a,b)=>b.doneAt-a.doneAt)[0];if(last){from=[last.lat,last.lng];fromTxt='da '+last.name}}
   if(!from){$('routeS').textContent='Posizione non disponibile: usa Google Maps';map.setView(dest,16);return}
   $('routeS').textContent='Calcolo il percorso…';
