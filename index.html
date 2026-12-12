@@ -102,7 +102,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='2';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='3';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -253,7 +253,9 @@ function openP(id,keepMode){
       <button data-a="go" ${p.lat==null?'disabled':''}>Percorso qui</button>
       <button data-a="zoom" ${p.lat==null&&!p.poly.length?'disabled':''}>Centra</button>
     </div>
-    <label class="small">Nome / identificativo<input data-f="name" value="${esc(p.name)}"></label>
+    <div class="grid"><label class="small">Numero (ordine di lavoro)<input type="number" inputmode="numeric" min="1" max="${S.ps.length}" data-f="num" value="${S.ps.slice().sort((a,b)=>a.n-b.n).indexOf(p)+1}"></label>
+    <label class="small">Nome<input data-f="name" value="${esc(p.name)}"></label></div>
+    <p class="small" style="margin:-4px 0 0">Cambiando il numero la postazione si inserisce in quella posizione e le altre scorrono. Il nome segue il numero se è del tipo “P” + numero; il colore non cambia.</p>
     <label class="small">Coordinate mezzo (incolla “lat, lng” o link lungo di Google Maps)<input data-f="coord" placeholder="44.47, 12.12" value="${p.lat!=null?p.lat+', '+p.lng:''}"></label>
     ${p.link?`<a class="small" href="${esc(p.link)}" target="_blank" rel="noopener" style="color:var(--yel)">Apri il link originale</a>`:''}
     <button class="dan" data-a="del">Elimina postazione</button>`;
@@ -278,9 +280,17 @@ $('shP').addEventListener('click',e=>{
 $('shP').addEventListener('change',e=>{
   const p=byId(sel);if(!p)return;const f=e.target.dataset.f;
   if(f==='name'){p.name=e.target.value.trim()||p.name}
+  if(f==='num'){const k=Math.round(+e.target.value);if(!(k>=1)){msg('Numero non valido');openP(p.id);return}const old=p.name;renumber(p,k);msg(old===p.name?`${p.name} spostata al n. ${k}`:`${old} ora è ${p.name}: le altre sono state rinumerate`)}
   if(f==='coord'){const ll=parseCoord(e.target.value);if(!ll){msg('Coordinate non riconosciute');return}p.lat=ll[0];p.lng=ll[1];map.setView(ll,17)}
   save();render();openP(p.id);
 });
+// rinumera: inserisce p alla posizione k e fa scorrere le altre; i nomi automatici (P + numero) seguono il numero
+function renumber(p,k){
+  const list=S.ps.slice().sort((a,b)=>a.n-b.n).filter(x=>x!==p);
+  k=Math.max(1,Math.min(k,list.length+1));list.splice(k-1,0,p);
+  list.forEach((x,i)=>{const auto=/^P\d+$/.test(x.name);x.n=i+1;if(auto)x.name='P'+(i+1)});
+  S.ps=list;S.seq=list.length;
+}
 function zoomTo(p){const pts=[...p.poly,...(p.lat!=null?[[p.lat,p.lng]]:[])];if(!pts.length)return;
   const pad=innerWidth>=900?{paddingTopLeft:[40,80],paddingBottomRight:[440,40]}:{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*.62]};
   if(pts.length===1)map.setView(pts[0],17);else map.fitBounds(pts,{...pad,maxZoom:18})}
@@ -339,9 +349,10 @@ function openTut(){
   <li>Tocca il mezzo per aprire la sua scheda: <b>Segna campate come fatte</b>, <b>Modifica zona</b> (trascina o elimina vertici, per esempio per togliere una campata), <b>Sposta mezzo</b>, <b>Percorso qui</b>.</li>
   <li><b>Io</b> mostra la tua posizione in diretta (la prima volta il browser chiede il permesso).</li>
   <li><b>Prossima</b> trova la prossima zona da fare e disegna il percorso; <b>Naviga con Google Maps</b> apre la navigazione vocale.</li>
-  <li><b>Elenco</b> mostra tutte le zone, fatte e da fare.</li>
+  <li><b>Elenco</b> mostra tutte le zone, fatte e da fare, nell'ordine di lavoro.</li>
+  <li>Per cambiare il numero di una postazione (per esempio far diventare P1 la P6) apri la sua scheda e modifica <b>Numero</b>: le altre scorrono di conseguenza. <b>Prossima</b> segue questo ordine.</li>
   <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li></ol>
-  <p class="small">Novità di questa versione: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <p class="small">Novità: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
