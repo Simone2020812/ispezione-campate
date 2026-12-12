@@ -89,6 +89,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 0 #3b8bff88;animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #3b8bff88}70%{box-shadow:0 0 0 16px #3b8bff00}100%{box-shadow:0 0 0 0 #3b8bff00}}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + var(--sb));z-index:2000;background:#000e;color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:calc(100% - 24px);text-align:center}
+table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{width:40%;padding-right:8px}
+.leaflet-tooltip.lbl{background:#111e;color:#fff;border:0;border-radius:5px;font:600 12px Inter,sans-serif;padding:1px 6px;box-shadow:none}.leaflet-tooltip.lbl::before{display:none}.leaflet-tooltip.lbl.ref{background:#ff7a00;color:#111}
 #tut ol{padding-left:20px;margin:0;display:flex;flex-direction:column;gap:8px}
 .leaflet-top{top:var(--st)}
 </style>
@@ -96,7 +98,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <section class="sheet" id="shL" aria-label="Elenco zone"></section>
 <section class="sheet" id="shM" aria-label="Menu"></section>
 <section class="sheet" id="shR" aria-label="Percorso"></section>
+<section class="sheet" id="shI" aria-label="Informazioni"></section>
 <section class="sheet" id="tut" aria-label="Guida"></section>
+<input type="file" id="refF" accept=".kml,.kmz,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/json" hidden>
 <input type="file" id="impF" accept=".kml,application/vnd.google-earth.kml+xml,text/xml" hidden>
 <div id="msg"></div>
 
@@ -105,7 +109,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='5';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='6';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -234,7 +238,7 @@ map.on('click',e=>{
 });
 
 // ================= pannelli =================
-const SHEETS=['shP','shL','shM','shR','tut'];
+const SHEETS=['shP','shL','shM','shR','shI','tut'];
 function placeHint(){
   const open=SHEETS.map(i=>$(i)).find(el=>el.classList.contains('open'));
   const mobile=innerWidth<900;
@@ -339,6 +343,9 @@ function openMenu(){
   <div class="sh-b"><div class="grid">
     <button data-a="base" class="w">Mappa: ${base==='sat'?'satellite':'stradale'} (cambia)</button>
     <button data-a="power" class="w">${gPower.getLayers().length?'Nascondi linee elettriche':'Mostra linee elettriche (OpenStreetMap)'}</button>
+    ${pwOnly!==null&&gPower.getLayers().length?'<button data-a="pwAll" class="w">Mostra tutte le linee OpenStreetMap</button>':''}
+    <button data-a="ref" class="w">Importa linea di riferimento (KML, KMZ, GeoJSON)</button>
+    ${REF?`<button data-a="refVis">${refVis?'Nascondi':'Mostra'} riferimento</button><button data-a="refDel" class="dan">Rimuovi riferimento</button><p class="small w" style="margin:0">Riferimento: ${esc(REF.name)} · ${REF.lines.length} linee, ${REF.pts.length} punti</p>`:''}
     <button data-a="kml" class="pri">Scarica KML</button><button data-a="imp">Importa KML</button>
     <button data-a="geo">Scarica GeoJSON</button><button data-a="reset">Tutte da fare</button>
     <button data-a="tut" class="w">Guida</button></div>
@@ -349,7 +356,11 @@ $('shM').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
   if(a==='close')closeSheets();
   if(a==='base'){map.removeLayer(base==='sat'?sat:osm);base=base==='sat'?'osm':'sat';(base==='sat'?sat:osm).addTo(map);ls.set('ic.base',base);openMenu()}
-  if(a==='power'){if(gPower.getLayers().length){gPower.clearLayers();openMenu()}else{b.textContent='Carico…';b.disabled=true;await loadPower();openMenu()}}
+  if(a==='power'){if(gPower.getLayers().length){gPower.clearLayers();pwOnly=null;openMenu()}else{b.textContent='Carico…';b.disabled=true;await loadPower();closeSheets()}}
+  if(a==='pwAll'){pwOnly=null;drawPower();openMenu()}
+  if(a==='ref')$('refF').click();
+  if(a==='refVis'){refVis=!refVis;ls.set('ic.refVis',refVis?'1':'0');drawRef();openMenu()}
+  if(a==='refDel'){if(b.dataset.sure){REF=null;try{localStorage.removeItem('ic.ref')}catch(e){}drawRef();openMenu()}else{b.dataset.sure=1;b.textContent='Sicuro?'}}
   if(a==='kml')download('ispezione_campate.kml',buildKML(),'application/vnd.google-earth.kml+xml');
   if(a==='geo')download('ispezione_campate.geojson',buildGeo(),'application/geo+json');
   if(a==='imp')$('impF').click();
@@ -368,8 +379,10 @@ function openTut(){
   <li><b>Prossima</b> trova la prossima zona da fare e disegna il percorso; <b>Naviga con Google Maps</b> apre la navigazione vocale.</li>
   <li><b>Elenco</b> mostra tutte le zone, fatte e da fare, nell'ordine di lavoro.</li>
   <li>Per cambiare il numero di una postazione (per esempio far diventare P1 la P6) apri la sua scheda e modifica <b>Numero</b>: le altre scorrono di conseguenza. <b>Prossima</b> segue questo ordine.</li>
-  <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li></ol>
-  <p class="small">Novità: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li>
+  <li><b>Linee OpenStreetMap</b>: tocca una linea bianca per vedere codice, tensione, terne e gestore (se mappati) e per tenere visibile <b>solo quella linea</b>; tocca un pallino rosso per il numero del sostegno. Sono dati non ufficiali.</li>
+  <li><b>Importa linea di riferimento</b> (Menu): carica il KML/KMZ/GeoJSON della tratta avuto dal committente. Appare in arancione con i nomi dei sostegni ed è il riferimento affidabile.</li></ol>
+  <p class="small">Novità: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
@@ -450,20 +463,142 @@ async function routeTo(p,fromId='me'){
 if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){$('routeG').removeAttribute('target')}
 $('routeX').onclick=()=>{$('route').style.display='none';gRoute.clearLayers()};
 
-// ================= linee elettriche OSM (aiuto) =================
+// ================= linee elettriche OSM (aiuto, dati non ufficiali) =================
+let PW=null,pwOnly=null;
+const kv=v=>v?String(v).split(';').map(x=>isFinite(+x)&&+x>=1000?(+x/1000)+' kV':x).join(' + '):'';
 async function loadPower(){
   if(map.getZoom()<12){msg('Avvicina la mappa per caricare le linee');return}
   const b=map.getBounds(),bb=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>v.toFixed(5)).join(',');
-  const q=`[out:json][timeout:25];way[power~"^(line|minor_line)$"](${bb});out geom;`;
+  const q=`[out:json][timeout:30];way[power~"^(line|minor_line|cable)$"](${bb})->.w;.w out body geom;node(w.w)[power];out body;rel(bw.w)[route=power];out body;`;
   for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)continue;const j=await r.json();
-      gPower.clearLayers();(j.elements||[]).forEach(w=>{if(!w.geometry)return;const ll=w.geometry.map(g=>[g.lat,g.lon]);
-        L.polyline(ll,{color:'#fff',weight:1.5,opacity:.8,interactive:false}).addTo(gPower);
-        ll.forEach(v=>L.circleMarker(v,{radius:4,color:'#fff',weight:1.5,fillColor:'#e11',fillOpacity:1,interactive:false}).addTo(gPower))});
-      msg((j.elements||[]).length+' tratti di linea caricati');return}catch(e){}
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)continue;
+      buildPower((await r.json()).elements||[]);pwOnly=null;drawPower();
+      const nt=Object.keys(PW.towers).length,nr=Object.values(PW.towers).filter(t=>t.tags.ref).length;
+      msg(`${PW.groups.length} linee, ${nt} sostegni (${nr} con numero)`);return}catch(e){}
   }
   msg('Linee elettriche non disponibili ora');
 }
+function buildPower(els){
+  const ways=els.filter(e=>e.type==='way'&&e.geometry).map(w=>({id:w.id,tags:w.tags||{},nodes:w.nodes||[],ll:w.geometry.map(g=>[g.lat,g.lon])}));
+  const towers={};els.filter(e=>e.type==='node').forEach(n=>towers[n.id]={id:n.id,ll:[n.lat,n.lon],tags:n.tags||{}});
+  const rels=els.filter(e=>e.type==='relation').map(r=>({id:r.id,tags:r.tags||{},ways:new Set((r.members||[]).filter(m=>m.type==='way').map(m=>m.ref))}));
+  // raggruppa i tratti della stessa linea: stessi estremi e stessa tensione, oppure stessa relazione
+  const par={};ways.forEach(w=>par[w.id]=w.id);const f=x=>par[x]===x?x:(par[x]=f(par[x]));const un=(a,b)=>{par[f(a)]=f(b)};
+  const ends={};ways.forEach(w=>[w.nodes[0],w.nodes[w.nodes.length-1]].forEach(n=>(ends[n]=ends[n]||[]).push(w)));
+  Object.values(ends).forEach(ws=>{for(let i=1;i<ws.length;i++){const a=ws[0],b=ws[i];if(a.tags.voltage===b.tags.voltage&&!(a.tags.ref&&b.tags.ref&&a.tags.ref!==b.tags.ref))un(a.id,b.id)}});
+  rels.forEach(r=>{const ids=[...r.ways].filter(id=>par[id]!==undefined);ids.slice(1).forEach(id=>un(ids[0],id))});
+  const gmap={};ways.forEach(w=>{const k=f(w.id);(gmap[k]=gmap[k]||[]).push(w)});
+  const groups=Object.values(gmap).map((ws,i)=>{const t=Object.assign({},...ws.map(w=>w.tags));const nodes=new Set(ws.flatMap(w=>w.nodes));
+    return{i,ways:ws,tags:t,nodes,rels:rels.filter(r=>ws.some(w=>r.ways.has(w.id)))}});
+  PW={groups,towers};
+}
+function drawPower(){
+  gPower.clearLayers();if(!PW)return;const z=map.getZoom();
+  PW.groups.forEach(g=>{
+    if(pwOnly!==null&&g.i!==pwOnly)return;const hi=pwOnly===g.i;
+    g.ways.forEach(w=>{
+      L.polyline(w.ll,{color:hi?'#ffd21f':'#ffffff',weight:hi?3:1.5,opacity:.9,interactive:false}).addTo(gPower);
+      L.polyline(w.ll,{color:'#000',weight:18,opacity:0}).on('click',()=>{if(mode==='idle')openLine(g.i)}).addTo(gPower);
+    });
+    [...g.nodes].forEach(id=>{const t=PW.towers[id];if(!t)return;
+      const m=L.circleMarker(t.ll,{radius:hi?6:4,color:'#fff',weight:1.5,fillColor:'#e11',fillOpacity:1}).on('click',()=>{if(mode==='idle')openTower(id)}).addTo(gPower);
+      if(t.tags.ref&&(hi||z>=16))m.bindTooltip(esc(t.tags.ref),{permanent:true,direction:'right',offset:[6,0],className:'lbl'});});
+  });
+}
+map.on('zoomend',()=>{if(PW&&gPower.getLayers().length)drawPower();if(REF)drawRef()});
+const trow=(k,v)=>v?`<tr><td class="small">${k}</td><td>${esc(v)}</td></tr>`:'';
+function openLine(i){
+  const g=PW.groups[i],t=g.tags,tw=[...g.nodes].map(id=>PW.towers[id]).filter(Boolean),nr=tw.filter(x=>x.tags.ref).length;
+  $('shI').innerHTML=`<div class="sh-h"><h2>${esc(t.name||t.ref||'Linea senza nome')}</h2><button data-a="close" aria-label="Chiudi">✕</button></div>
+  <div class="sh-b"><p class="small" style="margin:0">Dati di OpenStreetMap, non ufficiali: confrontali con l'ordine di lavoro.</p>
+  <table>${trow('Codice',t.ref)}${trow('Nome',t.name)}${trow('Gestore',t.operator)}${trow('Tensione',kv(t.voltage))}${trow('Terne (circuits)',t.circuits)}${trow('Conduttori (cables)',t.cables)}
+   <tr><td class="small">Sostegni in vista</td><td>${tw.length}, di cui ${nr} con numero</td></tr></table>
+  ${g.rels.length?`<div><b>Terne mappate (${g.rels.length})</b>${g.rels.map(r=>`<div class="small">${esc([r.tags.ref,r.tags.name,kv(r.tags.voltage),r.tags.operator].filter(Boolean).join(' · ')||'terna senza nome')}</div>`).join('')}</div>`:''}
+  <button class="${pwOnly===i?'':'pri'}" data-a="only">${pwOnly===i?'Mostra tutte le linee':'Mostra solo questa linea'}</button>
+  <details><summary class="small">Tutti i dati della linea</summary><table>${Object.entries(t).map(([k,v])=>trow(esc(k),v)).join('')}</table></details></div>`;
+  $('shI').dataset.line=i;openSheet('shI');
+}
+function openTower(id){
+  const t=PW.towers[id],tg=t.tags,lines=PW.groups.filter(g=>g.nodes.has(id));
+  $('shI').innerHTML=`<div class="sh-h"><h2>Sostegno ${esc(tg.ref||'')}</h2><button data-a="close" aria-label="Chiudi">✕</button></div>
+  <div class="sh-b"><p class="small" style="margin:0">Dati di OpenStreetMap, non ufficiali.</p>
+  <table><tr><td class="small">Numero</td><td>${tg.ref?esc(tg.ref):'non indicato su OpenStreetMap'}</td></tr>${trow('Gestore',tg.operator)}${trow('Tipo',tg.design||tg.structure)}${trow('Materiale',tg.material)}${trow('Altezza',tg.height&&tg.height+' m')}${trow('Coordinate',t.ll[0].toFixed(6)+', '+t.ll[1].toFixed(6))}</table>
+  ${lines.map(g=>`<button data-line="${g.i}">Linea: ${esc(g.tags.name||g.tags.ref||kv(g.tags.voltage)||'senza nome')}</button>`).join('')}
+  <details><summary class="small">Tutti i dati del sostegno</summary><table>${Object.entries(tg).map(([k,v])=>trow(esc(k),v)).join('')}</table></details></div>`;
+  openSheet('shI');
+}
+$('shI').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.a==='close'){closeSheets();return}
+  if(b.dataset.line!==undefined){openLine(+b.dataset.line);return}
+  if(b.dataset.a==='only'){const i=+$('shI').dataset.line;pwOnly=pwOnly===i?null:i;drawPower();openLine(i)}
+});
+
+// ================= linea di riferimento (file del committente) =================
+let REF=null;try{REF=JSON.parse(ls.get('ic.ref'))}catch(e){}
+let refVis=ls.get('ic.refVis')!=='0';
+const gRef=L.layerGroup().addTo(map);
+function drawRef(){
+  gRef.clearLayers();if(!REF||!refVis)return;const z=map.getZoom(),labels=z>=15||REF.pts.length<=60;
+  REF.lines.forEach(l=>{L.polyline(l,{color:'#000',weight:7,opacity:.45,interactive:false}).addTo(gRef);L.polyline(l,{color:'#ff7a00',weight:4,interactive:false}).addTo(gRef)});
+  REF.pts.forEach((p,i)=>{const m=L.circleMarker(p.ll,{radius:6,color:'#fff',weight:2,fillColor:'#ff7a00',fillOpacity:1}).on('click',()=>{if(mode==='idle')openRefPt(i)}).addTo(gRef);
+    if(p.name&&labels)m.bindTooltip(esc(p.name),{permanent:true,direction:'right',offset:[7,0],className:'lbl ref'})});
+}
+function openRefPt(i){const p=REF.pts[i];
+  $('shI').innerHTML=`<div class="sh-h"><h2>${esc(p.name||'Punto')}</h2><button data-a="close" aria-label="Chiudi">✕</button></div>
+  <div class="sh-b"><p class="small" style="margin:0">Dal file di riferimento “${esc(REF.name)}”.</p>${p.desc?`<p style="margin:0;white-space:pre-wrap">${esc(p.desc)}</p>`:''}
+  <table>${trow('Coordinate',p.ll[0].toFixed(6)+', '+p.ll[1].toFixed(6))}</table></div>`;openSheet('shI')}
+const txtOf=s=>{if(!s)return'';try{return new DOMParser().parseFromString(s,'text/html').body.textContent.trim()}catch(e){return s}};
+const r6=a=>[+(+a[0]).toFixed(6),+(+a[1]).toFixed(6)];
+function parseRefKML(txt,name){
+  const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.querySelector('parsererror'))throw new Error('File non leggibile');
+  const g=(el,t)=>el.getElementsByTagName(t)[0],coords=el=>(el.textContent||'').trim().split(/\s+/).map(s=>s.split(',')).filter(a=>a.length>=2&&isFinite(+a[0])&&isFinite(+a[1])).map(a=>r6([a[1],a[0]]));
+  const out={name,lines:[],pts:[]};
+  [...doc.getElementsByTagName('Placemark')].forEach(pm=>{
+    const nm=(g(pm,'name')?.textContent||'').trim(),ds=txtOf(g(pm,'description')?.textContent||'');
+    [...pm.getElementsByTagName('Point')].forEach(pt=>{const c=coords(g(pt,'coordinates')||pt);if(c.length)out.pts.push({ll:c[0],name:nm,desc:ds})});
+    [...pm.getElementsByTagName('LineString')].forEach(ls_=>{const c=coords(g(ls_,'coordinates')||ls_);if(c.length>1)out.lines.push(c)});
+    [...pm.getElementsByTagName('LinearRing')].forEach(lr=>{const c=coords(g(lr,'coordinates')||lr);if(c.length>1)out.lines.push(c)});
+  });
+  return out;
+}
+function parseRefGeo(txt,name){
+  const j=JSON.parse(txt),out={name,lines:[],pts:[]};const fs=j.type==='FeatureCollection'?j.features:j.type==='Feature'?[j]:[{type:'Feature',geometry:j,properties:{}}];
+  const lab=p=>p?(p.name??p.ref??p.numero??p.NUMERO??p.NOME??p.id??''):'';
+  fs.forEach(f=>{const gm=f.geometry;if(!gm)return;const pr=f.properties||{};const ll=c=>r6([c[1],c[0]]);
+    const add=(t,c)=>{if(t==='Point')out.pts.push({ll:ll(c),name:String(lab(pr)),desc:Object.entries(pr).map(([k,v])=>k+': '+v).join('\n')});
+      else if(t==='MultiPoint')c.forEach(x=>add('Point',x));else if(t==='LineString')out.lines.push(c.map(ll));else if(t==='MultiLineString'||t==='Polygon')c.forEach(x=>out.lines.push(x.map(ll)));else if(t==='MultiPolygon')c.forEach(p=>p.forEach(x=>out.lines.push(x.map(ll))))};
+    if(gm.type==='GeometryCollection')gm.geometries.forEach(x=>add(x.type,x.coordinates));else add(gm.type,gm.coordinates)});
+  return out;
+}
+async function kmzToKml(buf){
+  const dv=new DataView(buf),dec=new TextDecoder();let eo=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--)if(dv.getUint32(i,true)===0x06054b50){eo=i;break}
+  if(eo<0)throw new Error('KMZ non valido');
+  let off=dv.getUint32(eo+16,true);const n=dv.getUint16(eo+10,true),ent=[];
+  for(let k=0;k<n&&dv.getUint32(off,true)===0x02014b50;k++){const meth=dv.getUint16(off+10,true),cs=dv.getUint32(off+20,true),nl=dv.getUint16(off+28,true),el=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true),lho=dv.getUint32(off+42,true);
+    ent.push({name:dec.decode(new Uint8Array(buf,off+46,nl)),meth,cs,lho});off+=46+nl+el+cl}
+  const e=ent.find(x=>/(^|\/)doc\.kml$/i.test(x.name))||ent.find(x=>/\.kml$/i.test(x.name));if(!e)throw new Error('Nel KMZ non c\'è un file KML');
+  const st=e.lho+30+dv.getUint16(e.lho+26,true)+dv.getUint16(e.lho+28,true),data=new Uint8Array(buf,st,e.cs);
+  if(e.meth===0)return dec.decode(data);
+  if(e.meth!==8||typeof DecompressionStream==='undefined')throw new Error('KMZ non supportato da questo browser: usa il KML');
+  return dec.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+}
+function setRef(r){
+  if(!r.lines.length&&!r.pts.length)throw new Error('Nel file non ci sono linee né punti');
+  REF=r;refVis=true;ls.set('ic.refVis','1');
+  try{localStorage.setItem('ic.ref',JSON.stringify(r))}catch(e){msg('File troppo grande da ricordare: andrà reimportato alla prossima apertura')}
+  drawRef();const all=[...r.pts.map(p=>p.ll),...r.lines.flat()];if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:17});
+}
+async function importRefFile(f){
+  const nm=f.name.replace(/\.[^.]+$/,'');
+  if(/\.kmz$/i.test(f.name))return setRef(parseRefKML(await kmzToKml(await f.arrayBuffer()),nm));
+  const t=await f.text();
+  if(/\.(geo)?json$/i.test(f.name)||/^\s*\{/.test(t))return setRef(parseRefGeo(t,nm));
+  return setRef(parseRefKML(t,nm));
+}
+$('refF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await importRefFile(f);closeSheets();msg(`Riferimento caricato: ${REF.lines.length} linee, ${REF.pts.length} punti`)}catch(err){msg(err.message)}e.target.value=''};
+drawRef();
 
 // ================= export / import =================
 const kc=hex=>{const h=hex.replace('#','');return h.slice(4,6)+h.slice(2,4)+h.slice(0,2)};
@@ -508,7 +643,10 @@ function importKML(txt){
   });
   return n;
 }
-$('impF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=importKML(await f.text());save();render();closeSheets();msg(n?n+' zone importate':'Nessuna zona trovata')}catch(err){msg(err.message)}e.target.value=''};
+$('impF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{
+  const txt=await f.text();
+  if(!/furgone|area campate/i.test(txt)){parseRefKML(txt,'');await importRefFile(f);closeSheets();msg('Il file non contiene zone di questo strumento: caricato come linea di riferimento');e.target.value='';return}
+  const n=importKML(txt);save();render();closeSheets();msg(n?n+' zone importate':'Nessuna zona trovata')}catch(err){msg(err.message)}e.target.value=''};
 
 // ================= barra comandi =================
 $('bAdd').onclick=()=>{sel=null;closeSheets();setMode('place','Tocca la mappa dove metti il mezzo')};
