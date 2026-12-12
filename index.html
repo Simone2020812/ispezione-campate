@@ -440,6 +440,8 @@ async function routeTo(p,fromId='me'){
     map.fitBounds([from,dest],{padding:[60,140],maxZoom:17});
   }
 }
+// sul telefono il link apre l'app Google Maps senza creare una nuova scheda in Chrome; sul PC apre una scheda nuova
+if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){$('routeG').removeAttribute('target')}
 $('routeX').onclick=()=>{$('route').style.display='none';gRoute.clearLayers()};
 
 // ================= linee elettriche OSM (aiuto) =================
