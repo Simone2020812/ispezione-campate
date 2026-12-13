@@ -36,6 +36,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <style>
 #top{position:fixed;left:12px;top:calc(10px + var(--st));z-index:1000;display:flex;gap:8px;align-items:center;max-width:calc(100% - 80px)}
 .chip{background:#111417e8;border:1px solid var(--line);border-radius:12px;padding:6px 12px;display:flex;gap:10px;align-items:center;backdrop-filter:blur(6px)}
+.chip{flex-wrap:wrap;row-gap:2px}
 .chip h1{font:700 22px/1 'Barlow Condensed',sans-serif;margin:0;white-space:nowrap}.chip h1 span{color:var(--yel)}
 .prog{font-size:13px;color:var(--mut);white-space:nowrap}.prog b{color:var(--ok)}
 #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--hintB,calc(84px + var(--sb)));z-index:1003;background:var(--yel);color:#111;border-radius:999px;padding:4px 4px 4px 14px;display:none;gap:8px;align-items:center;font:600 14px/1.2 Inter,sans-serif;width:max-content;max-width:calc(100% - 20px);box-shadow:0 3px 12px #0009}
@@ -47,7 +48,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #bar button{flex-direction:column;gap:2px;font-size:12px;min-width:64px;padding:6px 8px;min-height:56px;background:transparent;border-color:transparent}
 #bar button:hover{background:var(--pan2)}
 #bar button.pri{background:var(--yel);color:#111}
-@media(max-width:420px){#bar button{min-width:0;flex:1}#bar{width:calc(100% - 16px)}}
+@media(max-width:520px){#bar button{min-width:0;flex:1;padding:6px 2px;font-size:11px}#bar{width:calc(100% - 16px);gap:2px}}
 </style>
 <div id="top"><div class="chip"><h1>Ispezione <span>campate</span></h1><span class="prog" id="prog"></span></div></div>
 <div id="hint"><span id="hintT"></span><button id="hintB">Fine</button></div>
@@ -56,6 +57,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
   <button id="bAdd" class="pri"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Postazione</button>
   <button id="bList"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Elenco</button>
   <button id="bNext"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Prossima</button>
+  <button id="bSleep"><svg class="i" viewBox="0 0 24 24"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/></svg>Dormire</button>
   <button id="bMe"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Io</button>
   <button id="bMenu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
 </nav>
@@ -86,6 +88,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .van.sel{outline:3px solid var(--yel);outline-offset:2px}
 .vx{width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--c);box-shadow:0 1px 5px #000c}
 .vx.sel{background:var(--red);border-color:#fff;transform:scale(1.25)}
+.bed{width:28px;height:28px;border-radius:50%;background:#8b5cf6;border:2px solid #fff;display:grid;place-items:center;box-shadow:0 2px 6px #000b}
 .me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 0 #3b8bff88;animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #3b8bff88}70%{box-shadow:0 0 0 16px #3b8bff00}100%{box-shadow:0 0 0 0 #3b8bff00}}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + var(--sb));z-index:2000;background:#000e;color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:calc(100% - 24px);text-align:center}
@@ -102,6 +105,7 @@ table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px sol
 <section class="sheet" id="shM" aria-label="Menu"></section>
 <section class="sheet" id="shR" aria-label="Percorso"></section>
 <section class="sheet" id="shI" aria-label="Informazioni"></section>
+<section class="sheet" id="shS" aria-label="Dove dormire"></section>
 <section class="sheet" id="tut" aria-label="Guida"></section>
 <input type="file" id="refF" accept=".kml,.kmz,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/json" hidden>
 <input type="file" id="impF" accept=".kml,application/vnd.google-earth.kml+xml,text/xml" hidden>
@@ -112,7 +116,7 @@ table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px sol
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='6';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='7';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -222,9 +226,11 @@ function render(){
     }
   });
   // si contano solo le postazioni con il mezzo posizionato sulla mappa
-  const placed=S.ps.filter(p=>p.lat!=null),done=placed.filter(p=>p.done).length;
-  $('prog').innerHTML=`<b>${done}</b>/${placed.length} fatte`;
+  const placed=S.ps.filter(p=>p.lat!=null),done=placed.filter(p=>p.done).length,sp=spanTot();
+  $('prog').innerHTML=`<b>${done}</b>/${placed.length} zone${sp.tot?` · <b>${sp.done}</b>/${sp.tot} campate`:''}`;
 }
+// campate: totale fatte e totale previste (solo postazioni con il mezzo sulla mappa)
+function spanTot(){const pl=S.ps.filter(p=>p.lat!=null);return{done:pl.filter(p=>p.done).reduce((s,p)=>s+(+p.spans||0),0),tot:pl.reduce((s,p)=>s+(+p.spans||0),0),missing:pl.filter(p=>!(+p.spans>0)).length}}
 let liveLayer=null;
 function liveZone(p){if(liveLayer)gEdit.removeLayer(liveLayer);liveLayer=L.polygon(p.poly,{color:p.color,weight:2,dashArray:'4 4',fill:false,interactive:false}).addTo(gEdit)}
 
@@ -241,7 +247,7 @@ map.on('click',e=>{
 });
 
 // ================= pannelli =================
-const SHEETS=['shP','shL','shM','shR','shI','tut'];
+const SHEETS=['shP','shL','shM','shR','shI','shS','tut'];
 function placeHint(){
   const open=SHEETS.map(i=>$(i)).find(el=>el.classList.contains('open'));
   const mobile=innerWidth<900;
@@ -255,7 +261,7 @@ function openP(id,keepMode){
   const p=byId(id);if(!p)return;
   if(sel!==id){sel=id;if(!keepMode&&mode!=='idle')setMode('idle');else render()}else render();
   const a=area(p.poly),pr=perim(p.poly),far=p.lat!=null&&p.poly.length?Math.max(...p.poly.map(v=>dist([p.lat,p.lng],v))):0;
-  const st=p.lat==null?'<span class="badge nopos">Mezzo da posizionare</span>':p.done?'<span class="badge done">Fatta</span>':'<span class="badge todo">Da fare</span>';
+  const st=(+p.spans>0?`<span class="badge" style="background:var(--pan2)">${p.spans} campate</span>`:'')+(p.lat==null?'<span class="badge nopos">Mezzo da posizionare</span>':p.done?'<span class="badge done">Fatta</span>':'<span class="badge todo">Da fare</span>');
   let body='';
   if(mode==='zone'){
     body=`<p class="small" style="margin:0">Tocca la mappa: il vertice va sul lato più vicino. Trascina per spostare, tocca un vertice per selezionarlo.</p>
@@ -271,6 +277,7 @@ function openP(id,keepMode){
       <button data-a="go" ${p.lat==null?'disabled':''}>Percorso</button>
       <button data-a="zoom" ${p.lat==null&&!p.poly.length?'disabled':''}>Centra</button>
     </div>
+    <label class="small">Campate in questa zona<input type="number" inputmode="numeric" min="0" max="99" data-f="spans" placeholder="per esempio 3" value="${+p.spans>0?p.spans:''}"></label>
     <div class="grid"><label class="small">Numero (ordine di lavoro)<input type="number" inputmode="numeric" min="1" max="${S.ps.length}" data-f="num" value="${S.ps.slice().sort((a,b)=>a.n-b.n).indexOf(p)+1}"></label>
     <label class="small">Nome<input data-f="name" value="${esc(p.name)}"></label></div>
     <p class="small" style="margin:-4px 0 0">Cambiando il numero la postazione si inserisce in quella posizione e le altre scorrono. Il nome segue il numero se è del tipo “P” + numero; il colore non cambia.</p>
@@ -285,7 +292,7 @@ function openP(id,keepMode){
 $('shP').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const p=byId(sel);if(!p)return;const a=b.dataset.a;
   if(a==='close'){closeSheets();sel=null;setMode('idle');return}
-  if(a==='done'){p.done=!p.done;p.doneAt=p.done?Date.now():null;save();render();openP(p.id);if(p.done){const n=nextTarget();msg(n?`Fatta. Prossima: ${n.name} (premi Prossima)`:'Tutte le zone sono fatte')}return}
+  if(a==='done'){p.done=!p.done;p.doneAt=p.done?Date.now():null;save();render();openP(p.id);if(p.done){const n=nextTarget(),sp=spanTot();msg(`Fatta${+p.spans>0?` (+${p.spans} campate)`:''}. Campate fatte: ${sp.done}${sp.tot?' su '+sp.tot:''}.${n?` Prossima: ${n.name}`:' Tutte le zone sono fatte.'}`)}return}
   if(a==='zone'){setMode('zone',`${p.name} · tocca la mappa per i vertici`);openP(p.id,true);return}
   if(a==='move'){setMode(p.lat==null?'place':'move',p.lat==null?`Tocca la mappa dove metti il mezzo ${p.name}`:`Sposta il mezzo ${p.name}: trascinalo o tocca il nuovo punto`);openP(p.id,true);return}
   if(a==='endMode'){setMode('idle');openP(p.id);return}
@@ -298,6 +305,7 @@ $('shP').addEventListener('click',e=>{
 $('shP').addEventListener('change',e=>{
   const p=byId(sel);if(!p)return;const f=e.target.dataset.f;
   if(f==='name'){p.name=e.target.value.trim()||p.name}
+  if(f==='spans'){const v=Math.round(+e.target.value);p.spans=v>0?Math.min(v,99):null}
   if(f==='num'){const k=Math.round(+e.target.value);if(!(k>=1)){msg('Numero non valido');openP(p.id);return}const old=p.name;renumber(p,k);msg(old===p.name?`${p.name} spostata al n. ${k}`:`${old} ora è ${p.name}: le altre sono state rinumerate`)}
   if(f==='coord'){const ll=parseCoord(e.target.value);if(!ll){msg('Coordinate non riconosciute');return}p.lat=ll[0];p.lng=ll[1];map.setView(ll,17)}
   save();render();openP(p.id);
@@ -318,13 +326,15 @@ function openList(){
   const me=myPos;
   const all=S.ps.slice().sort((a,b)=>a.n-b.n),placed=all.filter(p=>p.lat!=null),unplaced=all.filter(p=>p.lat==null);
   const ps=placed.filter(p=>listFilter==='all'||(listFilter==='done'?p.done:!p.done));
-  const done=placed.filter(p=>p.done).length,tot=placed.length;
+  const done=placed.filter(p=>p.done).length,tot=placed.length,sp=spanTot();
   $('shL').innerHTML=`<div class="sh-h"><h2>Elenco zone</h2><span class="prog"><b>${done}</b>/${tot} fatte</span><button data-a="close" aria-label="Chiudi">✕</button></div>
   <div class="sh-b">
     <div style="height:8px;border-radius:4px;background:var(--pan2);overflow:hidden"><div style="height:100%;width:${tot?done/tot*100:0}%;background:var(--ok)"></div></div>
+    <div class="stat"><div><b>${done}/${tot}</b><span>zone fatte</span></div><div><b>${sp.tot?sp.done+'/'+sp.tot:sp.done}</b><span>campate fatte</span></div><div><b>${sp.tot-sp.done}</b><span>campate da fare</span></div></div>
+    ${sp.missing?`<p class="small" style="margin:0">${sp.missing} ${sp.missing===1?'zona non ha':'zone non hanno'} il numero di campate: inseriscilo nella scheda per avere il totale giusto.</p>`:''}
     <div class="tabs"><button data-f="all" class="${listFilter==='all'?'on':''}">Tutte (${tot})</button><button data-f="todo" class="${listFilter==='todo'?'on':''}">Da fare (${tot-done})</button><button data-f="done" class="${listFilter==='done'?'on':''}">Fatte (${done})</button></div>
     ${ps.length?ps.map(p=>`<button class="row" data-id="${p.id}"><span class="sw" style="--c:${p.color}"></span><span class="nm">${esc(p.name)}</span>
-      <span class="small">${p.poly.length>=3?fmtA(area(p.poly)):'zona assente'}${me&&p.lat!=null?' · '+fmtM(dist(me,[p.lat,p.lng])):''}</span>
+      <span class="small">${+p.spans>0?p.spans+' camp. · ':''}${p.poly.length>=3?fmtA(area(p.poly)):'zona assente'}${me&&p.lat!=null?' · '+fmtM(dist(me,[p.lat,p.lng])):''}</span>
       ${p.lat==null?'<span class="badge nopos">Da posizionare</span>':p.done?'<span class="badge done">Fatta</span>':'<span class="badge todo">Da fare</span>'}</button>`).join(''):'<p class="small">Nessuna zona in questo elenco.</p>'}
     ${unplaced.length?`<h3 class="small" style="margin:8px 0 0;font-weight:600">Senza posizione del mezzo (${unplaced.length}) · non contate</h3>
       ${unplaced.map(p=>`<button class="row" data-id="${p.id}"><span class="sw" style="--c:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="badge nopos">Da posizionare</span></button>`).join('')}
@@ -384,8 +394,10 @@ function openTut(){
   <li>Per cambiare il numero di una postazione (per esempio far diventare P1 la P6) apri la sua scheda e modifica <b>Numero</b>: le altre scorrono di conseguenza. <b>Prossima</b> segue questo ordine.</li>
   <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li>
   <li><b>Linee OpenStreetMap</b>: tocca una linea bianca per vedere codice, tensione, terne e gestore (se mappati) e per tenere visibile <b>solo quella linea</b>; tocca un pallino rosso per il numero del sostegno. Sono dati non ufficiali.</li>
+  <li>Nella scheda di ogni postazione scrivi quante <b>Campate</b> ha la zona: quando la segni come fatta vedi il totale delle campate fatte, anche in alto e nell'<b>Elenco</b>.</li>
+  <li><b>Dormire</b>: cerca hotel, B&B, agriturismi e altre strutture vicino alla prossima zona da fare (o a una postazione, a te, al centro della mappa) entro il raggio scelto. Tocca una struttura per telefono, sito e Google Maps.</li>
   <li><b>Importa linea di riferimento</b> (Menu): carica il KML/KMZ/GeoJSON della tratta avuto dal committente. Appare in arancione con i nomi dei sostegni ed è il riferimento affidabile.</li></ol>
-  <p class="small">Novità: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <p class="small">Novità: numero di campate per zona con totale delle campate fatte; ricerca delle strutture dove dormire. Prima: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
@@ -603,13 +615,86 @@ async function importRefFile(f){
 $('refF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await importRefFile(f);closeSheets();msg(`Riferimento caricato: ${REF.lines.length} linee, ${REF.pts.length} punti`)}catch(err){msg(err.message)}e.target.value=''};
 drawRef();
 
+// ================= dove dormire (strutture da OpenStreetMap) =================
+const gSleep=L.layerGroup().addTo(map);let SL=[],slCenter=null,slR=+(ls.get('ic.slR')||15);
+const SL_T={hotel:'Hotel',motel:'Motel',guest_house:'B&B / affittacamere',hostel:'Ostello',apartment:'Appartamento',chalet:'Casa vacanze',camp_site:'Campeggio',caravan_site:'Area camper',agritourism:'Agriturismo'};
+const slType=t=>t.agricultural==='yes'||/agritur/i.test(t.name||'')?'Agriturismo':(SL_T[t.tourism]||t.tourism||'Struttura');
+const bedSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/></svg>';
+function openSleep(){
+  const placed=S.ps.filter(p=>p.lat!=null).sort((a,b)=>a.n-b.n),nx=nextTarget();
+  const cur=$('shS').dataset.c||(nx?nx.id:'view');
+  const o=(v,t)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(t)}</option>`;
+  const ctr=slCenter;
+  $('shS').innerHTML=`<div class="sh-h"><h2>Dove dormire</h2><button data-a="close" aria-label="Chiudi">✕</button></div>
+  <div class="sh-b"><div class="grid">
+    <label class="small w">Cerca vicino a<select id="sC">${nx?o(nx.id,'Prossima zona da fare: '+nx.name):''}${placed.filter(p=>!nx||p.id!==nx.id).map(p=>o(p.id,p.name+(p.done?' (fatta)':''))).join('')}${o('me','La mia posizione')}${o('view','Centro della mappa')}</select></label>
+    <label class="small">Raggio<select id="sR">${[5,10,15,25,40].map(r=>`<option value="${r}" ${r===slR?'selected':''}>${r} km</option>`).join('')}</select></label>
+    <button class="pri" data-a="find">Cerca strutture</button></div>
+    ${SL.length?`<div class="small">${SL.length} strutture trovate, dalla più vicina</div>${SL.slice().sort((a,b)=>a.d-b.d).slice(0,80).map(s=>`<button class="row" data-s="${s.i}"><span class="sw" style="--c:#8b5cf6"></span><span class="nm" style="font:600 15px Inter">${esc(s.tags.name||'Senza nome')}<br><span class="small">${esc(slType(s.tags))}${s.tags.stars?' · '+esc(s.tags.stars)+'★':''}</span></span><span class="small">${fmtM(s.d)}</span></button>`).join('')}
+      <button data-a="hide" class="dan">Togli le strutture dalla mappa</button>`:''}
+    ${ctr?`<a class="btn" href="https://www.google.com/maps/search/alloggi/@${ctr[0].toFixed(5)},${ctr[1].toFixed(5)},13z" target="_blank" rel="noopener">Cerca anche su Google Maps in questa zona</a>`:''}
+    <p class="small" style="margin:0">Le strutture vengono da OpenStreetMap: hotel e agriturismi ci sono quasi sempre, molti B&B e affittacamere mancano. Per disponibilità e prezzi controlla su Google Maps o sui siti di prenotazione.</p></div>`;
+  openSheet('shS');
+}
+async function findSleep(){
+  const c=$('sC').value;slR=+$('sR').value;ls.set('ic.slR',slR);$('shS').dataset.c=c;
+  let ctr=null;
+  if(c==='view'){const m=map.getCenter();ctr=[m.lat,m.lng]}
+  else if(c==='me'){ctr=await waitPos(10000);if(!ctr){msg('Posizione non disponibile');return}}
+  else{const p=byId(c);if(p)ctr=[p.lat,p.lng]}
+  if(!ctr)return;slCenter=ctr;
+  const q=`[out:json][timeout:30];nwr[tourism~"^(hotel|motel|guest_house|hostel|apartment|chalet|camp_site|caravan_site)$"](around:${slR*1000},${ctr[0]},${ctr[1]});out center tags;`;
+  msg('Cerco strutture…');
+  for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)continue;const j=await r.json();
+      SL=(j.elements||[]).map((e,i)=>{const ll=e.type==='node'?[e.lat,e.lon]:e.center?[e.center.lat,e.center.lon]:null;return ll?{i,ll,tags:e.tags||{},d:dist(ctr,ll)}:null}).filter(Boolean).map((s,i)=>({...s,i}));
+      drawSleep();openSleep();msg(SL.length?SL.length+' strutture trovate':'Nessuna struttura su OpenStreetMap: prova un raggio più grande o Google Maps');
+      if(SL.length)map.fitBounds([ctr,...SL.map(s=>s.ll)],innerWidth>=900?{paddingTopLeft:[40,80],paddingBottomRight:[440,40],maxZoom:15}:{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*.62],maxZoom:15});
+      return}catch(e){}
+  }
+  msg('Ricerca strutture non disponibile ora');
+}
+function drawSleep(){
+  gSleep.clearLayers();if(!slCenter)return;
+  L.circle(slCenter,{radius:slR*1000,color:'#8b5cf6',weight:1.5,dashArray:'6 6',fill:false,interactive:false}).addTo(gSleep);
+  SL.forEach(s=>L.marker(s.ll,{icon:L.divIcon({className:'',html:`<div class="bed">${bedSvg}</div>`,iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:500})
+    .on('click',()=>{if(mode==='idle')openSleepInfo(s.i)}).addTo(gSleep));
+}
+function openSleepInfo(i){
+  const s=SL.find(x=>x.i===i);if(!s)return;const t=s.tags;
+  const addr=[[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' '),t['addr:postcode'],t['addr:city']].filter(Boolean).join(', ');
+  const tel=t.phone||t['contact:phone'],web=t.website||t['contact:website'],mail=t.email||t['contact:email'];
+  const safeWeb=web&&/^https?:\/\//i.test(web)?web:(web?'https://'+web:'');
+  const nx=nextTarget(),near=S.ps.filter(p=>p.lat!=null&&!p.done).map(p=>({p,d:dist(s.ll,[p.lat,p.lng])})).sort((a,b)=>a.d-b.d)[0];
+  const q=encodeURIComponent((t.name?t.name+' ':'')+(t['addr:city']||''))||`${s.ll[0]},${s.ll[1]}`;
+  $('shI').innerHTML=`<div class="sh-h"><span class="sw" style="--c:#8b5cf6"></span><h2>${esc(t.name||'Struttura senza nome')}</h2><button data-a="close" aria-label="Chiudi">✕</button></div>
+  <div class="sh-b"><table>${trow('Tipo',slType(t)+(t.stars?' · '+t.stars+'★':''))}${trow('Indirizzo',addr)}${trow('Telefono',tel)}${trow('Email',mail)}
+   ${nx?trow('Dalla prossima zona ('+nx.name+')',fmtM(dist(s.ll,[nx.lat,nx.lng]))+' in linea d\'aria'):''}
+   ${near&&(!nx||near.p.id!==nx.id)?trow('Zona da fare più vicina',near.p.name+' · '+fmtM(near.d)):''}</table>
+   <div class="grid">
+    <a class="btn pri w" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Apri in Google Maps</a>
+    <a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=driving" target="_blank" rel="noopener">Percorso</a>
+    ${safeWeb?`<a class="btn" href="${esc(safeWeb)}" target="_blank" rel="noopener">Sito web</a>`:'<span></span>'}
+   </div>${tel?`<p class="small" style="margin:0">Per chiamare: <a href="tel:${esc(tel.replace(/[^\d+]/g,''))}" style="color:var(--yel)">${esc(tel)}</a></p>`:''}
+   <button data-a="backS">Torna all'elenco strutture</button></div>`;
+  openSheet('shI');
+}
+$('shS').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.a==='close'){closeSheets();return}
+  if(b.dataset.a==='find'){b.disabled=true;b.textContent='Cerco…';findSleep();return}
+  if(b.dataset.a==='hide'){SL=[];slCenter=null;drawSleep();openSleep();return}
+  if(b.dataset.s!==undefined){const s=SL.find(x=>x.i===+b.dataset.s);map.setView(s.ll,Math.max(map.getZoom(),15));openSleepInfo(s.i)}
+});
+$('shI').addEventListener('click',e=>{if(e.target.closest('[data-a=backS]'))openSleep()});
+
 // ================= export / import =================
 const kc=hex=>{const h=hex.replace('#','');return h.slice(4,6)+h.slice(2,4)+h.slice(0,2)};
 function buildKML(){
   let st='',body='';
   S.ps.slice().sort((a,b)=>a.n-b.n).forEach((p,i)=>{
     st+=`<Style id="s${i}"><IconStyle><color>ff${kc(p.color)}</color><scale>1.2</scale></IconStyle><LineStyle><color>ff${kc(p.color)}</color><width>3</width></LineStyle><PolyStyle><color>${p.done?'22':'55'}${kc(p.color)}</color></PolyStyle></Style>`;
-    const ed=`<ExtendedData><Data name="stato"><value>${p.done?'fatta':'da fare'}</value></Data><Data name="colore"><value>${p.color}</value></Data></ExtendedData>`;
+    const ed=`<ExtendedData><Data name="stato"><value>${p.done?'fatta':'da fare'}</value></Data><Data name="colore"><value>${p.color}</value></Data><Data name="campate"><value>${+p.spans>0?p.spans:''}</value></Data></ExtendedData>`;
     body+=`<Folder><name>${esc(p.name)}</name>`;
     if(p.lat!=null)body+=`<Placemark><name>${esc(p.name)} - furgone</name><description>${p.done?'Fatta':'Da fare'}</description><styleUrl>#s${i}</styleUrl>${ed}<Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`;
     if(p.poly.length>=3)body+=`<Placemark><name>${esc(p.name)} - area campate</name><styleUrl>#s${i}</styleUrl>${ed}<Polygon><outerBoundaryIs><LinearRing><coordinates>${p.poly.concat([p.poly[0]]).map(q=>q[1]+','+q[0]+',0').join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
@@ -617,7 +702,7 @@ function buildKML(){
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Ispezione campate</name>${st}${body}</Document></kml>`;
 }
-function buildGeo(){const f=[];S.ps.forEach(p=>{const pr={postazione:p.name,stato:p.done?'fatta':'da fare',colore:p.color};
+function buildGeo(){const f=[];S.ps.forEach(p=>{const pr={postazione:p.name,stato:p.done?'fatta':'da fare',colore:p.color,campate:+p.spans>0?+p.spans:null};
   if(p.lat!=null)f.push({type:'Feature',properties:{...pr,tipo:'furgone'},geometry:{type:'Point',coordinates:[p.lng,p.lat]}});
   if(p.poly.length>=3)f.push({type:'Feature',properties:{...pr,tipo:'zona'},geometry:{type:'Polygon',coordinates:[p.poly.concat([p.poly[0]]).map(q=>[q[1],q[0]])]}})});
   return JSON.stringify({type:'FeatureCollection',features:f})}
@@ -628,10 +713,10 @@ function importKML(txt){
   const groups=folders.length?folders.map(f=>({name:(g(f,'name')?.textContent||'').trim(),pms:[...f.getElementsByTagName('Placemark')]})):[{name:'',pms:[...doc.getElementsByTagName('Placemark')]}];
   let n=0;
   groups.forEach(gr=>{
-    let van=null,poly=[],done=false,color=null;
+    let van=null,poly=[],done=false,color=null,spans=null;
     gr.pms.forEach(pm=>{
       const nm=(g(pm,'name')?.textContent||'');
-      [...pm.getElementsByTagName('Data')].forEach(d=>{const v=(g(d,'value')?.textContent||'').trim();if(d.getAttribute('name')==='stato')done=/^fatt/i.test(v);if(d.getAttribute('name')==='colore'&&/^#[0-9a-f]{6}$/i.test(v))color=v});
+      [...pm.getElementsByTagName('Data')].forEach(d=>{const v=(g(d,'value')?.textContent||'').trim();if(d.getAttribute('name')==='stato')done=/^fatt/i.test(v);if(d.getAttribute('name')==='campate'&&+v>0)spans=Math.round(+v);if(d.getAttribute('name')==='colore'&&/^#[0-9a-f]{6}$/i.test(v))color=v});
       const pg=g(pm,'Polygon');
       if(pg){const c=(g(pg,'coordinates')?.textContent||'').trim().split(/\s+/).map(s=>s.split(',')).map(a=>[+a[1],+a[0]]).filter(a=>isFinite(a[0])&&isFinite(a[1]));
         if(c.length>1&&c[0][0]===c[c.length-1][0]&&c[0][1]===c[c.length-1][1])c.pop();if(c.length>=3)poly=c;return}
@@ -640,8 +725,8 @@ function importKML(txt){
     if(!van&&!poly.length)return;
     const name=gr.name||('P'+(S.seq+1));
     const ex=S.ps.find(x=>x.name===name);
-    if(ex){if(van){ex.lat=van[0];ex.lng=van[1]}if(poly.length)ex.poly=poly;ex.done=done;ex.doneAt=done?(ex.doneAt||Date.now()):null;if(color)ex.color=color}
-    else{S.seq++;S.ps.push(newP(S.seq,{name,lat:van?van[0]:null,lng:van?van[1]:null,poly,done,doneAt:done?Date.now():null,...(color?{color}:{})}))}
+    if(ex){if(van){ex.lat=van[0];ex.lng=van[1]}if(poly.length)ex.poly=poly;ex.done=done;if(spans)ex.spans=spans;ex.doneAt=done?(ex.doneAt||Date.now()):null;if(color)ex.color=color}
+    else{S.seq++;S.ps.push(newP(S.seq,{name,lat:van?van[0]:null,lng:van?van[1]:null,poly,done,spans,doneAt:done?Date.now():null,...(color?{color}:{})}))}
     n++;
   });
   return n;
@@ -655,6 +740,7 @@ $('impF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{
 $('bAdd').onclick=()=>{sel=null;closeSheets();setMode('place','Tocca la mappa dove metti il mezzo')};
 $('bList').onclick=()=>{$('shL').classList.contains('open')?closeSheets():openList()};
 $('bMenu').onclick=()=>{$('shM').classList.contains('open')?closeSheets():openMenu()};
+$('bSleep').onclick=()=>{$('shS').classList.contains('open')?closeSheets():openSleep()};
 $('bMe').onclick=()=>startGPS(true);
 $('bNext').onclick=()=>{const p=nextTarget();if(!p){msg(S.ps.some(x=>x.lat!=null)?'Tutte le zone sono fatte':'Nessuna postazione sulla mappa');return}routeTo(p)};
 
