@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111417">
 <title>Ispezione campate</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -121,8 +124,8 @@ table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px sol
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const APP_VER='2026-12-13b';
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='9';
+const APP_VER='2026-12-13c';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='10';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -369,6 +372,7 @@ function openMenu(){
     ${REF?`<button data-a="refVis">${refVis?'Nascondi':'Mostra'} riferimento</button><button data-a="refDel" class="dan">Rimuovi riferimento</button><p class="small w" style="margin:0">Riferimento: ${esc(REF.name)} · ${REF.lines.length} linee, ${REF.pts.length} punti</p>`:''}
     <button data-a="kml" class="pri">Scarica KML</button><button data-a="imp">Importa KML</button>
     <button data-a="geo">Scarica GeoJSON</button><button data-a="reset">Tutte da fare</button>
+    <button data-a="install" class="w">Installa come app<small>${installEvt?'icona sul telefono, si apre in una finestra sua':'se non compare la richiesta: menu ⋮ di Chrome → Installa app'}</small></button>
     <button data-a="tut" class="w">Guida</button></div>
     <p class="small">I dati restano salvati in questo browser. Per passarli tra telefono e PC: Scarica KML su uno, Importa KML sull'altro (le zone con lo stesso nome vengono sostituite).</p></div>`;
   openSheet('shM');
@@ -391,6 +395,7 @@ $('shM').addEventListener('click',async e=>{
   if(a==='imp')$('impF').click();
   if(a==='reset'){if(b.dataset.sure){S.ps.forEach(p=>{p.done=false;p.doneAt=null});save();render();openMenu();msg('Tutte le zone segnate da fare')}else{b.dataset.sure=1;b.textContent='Sicuro?'}}
   if(a==='tut')openTut();
+  if(a==='install'){if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;openMenu()})}else msg('Apri il menu ⋮ di Chrome e scegli «Installa app» (o «Aggiungi a schermata Home»)')}
 });
 
 // ---- guida (riappare quando cambia versione) ----
@@ -406,12 +411,13 @@ function openTut(){
   <li>Per cambiare il numero di una postazione (per esempio far diventare P1 la P6) apri la sua scheda e modifica <b>Numero</b>: le altre scorrono di conseguenza. <b>Prossima</b> segue questo ordine.</li>
   <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li>
   <li><b>Linee OpenStreetMap</b>: tocca una linea bianca per vedere codice, tensione, terne e gestore (se mappati) e per tenere visibile <b>solo quella linea</b>; tocca un pallino rosso per il numero del sostegno. Sono dati non ufficiali.</li>
+  <li><b>Installa come app</b> (Menu): il sito diventa un'icona sul telefono e si apre in una finestra sua. Così, tornando da Google Maps, ritrovi sempre il sito e non un'altra scheda di Chrome.</li>
   <li>Quando pubblico una modifica compare in alto <b>Nuova versione disponibile</b>: toccalo per aggiornare il sito.</li>
   <li><b>Salvare le linee</b>: dopo averle caricate (Menu → Carica linee elettriche) premi <b>Salva linee visualizzate</b>, oppure tocca una linea → <b>Salva questa linea</b>. Poi le accendi e spegni subito col pulsante <b>Linee</b> sulla mappa, sotto lo zoom, senza ricaricarle da OpenStreetMap.</li>
   <li>Nella scheda di ogni postazione scrivi quante <b>Campate</b> ha la zona: quando la segni come fatta vedi il totale delle campate fatte, anche in alto e nell'<b>Elenco</b>.</li>
   <li><b>Dormire</b>: cerca hotel, B&B, agriturismi e altre strutture vicino alla prossima zona da fare (o a una postazione, a te, al centro della mappa) entro il raggio scelto. Tocca una struttura per telefono, sito e Google Maps.</li>
   <li><b>Importa linea di riferimento</b> (Menu): carica il KML/KMZ/GeoJSON della tratta avuto dal committente. Appare in arancione con i nomi dei sostegni ed è il riferimento affidabile.</li></ol>
-  <p class="small">Novità: avviso automatico quando c'è una versione nuova del sito. Prima: linee elettriche salvabili, con pulsante Linee per accenderle e spegnerle. Prima: numero di campate per zona con totale delle campate fatte; ricerca delle strutture dove dormire. Prima: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <p class="small">Novità: installazione come app; Google Maps si apre senza chiudere il sito. Prima: avviso automatico quando c'è una versione nuova del sito. Prima: linee elettriche salvabili, con pulsante Linee per accenderle e spegnerle. Prima: numero di campate per zona con totale delle campate fatte; ricerca delle strutture dove dormire. Prima: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
@@ -790,6 +796,16 @@ $('bSleep').onclick=()=>{$('shS').classList.contains('open')?closeSheets():openS
 $('bMe').onclick=()=>startGPS(true);
 $('bNext').onclick=()=>{const p=nextTarget();if(!p){msg(S.ps.some(x=>x.lat!=null)?'Tutte le zone sono fatte':'Nessuna postazione sulla mappa');return}routeTo(p)};
 
+// installazione come app + link a Google Maps aperti direttamente nell'app Maps (Android) senza lasciare il sito
+let installEvt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+if(/Android/i.test(navigator.userAgent)){
+  document.addEventListener('click',e=>{
+    const a=e.target.closest&&e.target.closest('a[href^="https://www.google.com/maps"]');if(!a)return;
+    e.preventDefault();const u=new URL(a.href);
+    location.href=`intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=${encodeURIComponent(a.href)};end`;
+  },true);
+}
 // controllo aggiornamenti: il telefono tiene in memoria la pagina; se su GitHub c'è una versione più nuova propone di aggiornare
 async function checkUpdate(){
   try{const t=await (await fetch('./?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER='([^']+)'/);
