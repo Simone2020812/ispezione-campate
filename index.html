@@ -509,18 +509,32 @@ function showSaved(on){
   updLinesBtn();
 }
 function updLinesBtn(){const b=$('bLines');if(!b)return;b.style.display=pwsCount()?'flex':'none';b.classList.toggle('on',pwSrc==='saved'&&gPower.getLayers().length>0)}
+// OpenStreetMap (Overpass): server pubblici gratuiti, a volte occupati. Prova più server, con un secondo giro dopo una pausa.
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q,onTry){
+  for(let round=0;round<2;round++){
+    if(round)await new Promise(r=>setTimeout(r,4000));
+    for(const u of OVP){
+      if(onTry)onTry(round*OVP.length+OVP.indexOf(u)+1,OVP.length*2);
+      const ac=new AbortController(),t=setTimeout(()=>ac.abort(),35000);
+      try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});
+        if(!r.ok)continue;const j=await r.json();if(j&&Array.isArray(j.elements)&&!(j.remark&&/runtime error|timed out/i.test(j.remark)&&!j.elements.length))return j}
+      catch(e){}finally{clearTimeout(t)}
+    }
+  }
+  throw new Error('busy');
+}
+const BUSY='I server gratuiti di OpenStreetMap sono occupati: riprova tra un minuto.';
 const kv=v=>v?String(v).split(';').map(x=>isFinite(+x)&&+x>=1000?(+x/1000)+' kV':x).join(' + '):'';
 async function loadPower(){
   if(map.getZoom()<12){msg('Avvicina la mappa per caricare le linee');return}
   const b=map.getBounds(),bb=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>v.toFixed(5)).join(',');
   const q=`[out:json][timeout:30];way[power~"^(line|minor_line|cable)$"](${bb})->.w;.w out body geom;node(w.w)[power];out body;rel(bw.w)[route=power];out body;`;
-  for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)continue;
-      PWraw=(await r.json()).elements||[];buildPower(PWraw);pwSrc='osm';pwOnly=null;drawPower();updLinesBtn();
-      const nt=Object.keys(PW.towers).length,nr=Object.values(PW.towers).filter(t=>t.tags.ref).length;
-      msg(`${PW.groups.length} linee, ${nt} sostegni (${nr} con numero)`);return}catch(e){}
-  }
-  msg('Linee elettriche non disponibili ora');
+  try{const j=await overpass(q,(i,n)=>{if(i>1)msg(`Server occupato, riprovo (${i}/${n})…`)});
+    PWraw=j.elements||[];buildPower(PWraw);pwSrc='osm';pwOnly=null;drawPower();updLinesBtn();
+    const nt=Object.keys(PW.towers).length,nr=Object.values(PW.towers).filter(t=>t.tags.ref).length;
+    msg(PW.groups.length?`${PW.groups.length} linee, ${nt} sostegni (${nr} con numero)`:'Nessuna linea mappata in quest\'area')}
+  catch(e){msg(BUSY+(pwsCount()?' Intanto puoi usare le linee salvate (pulsante Linee).':''))}
 }
 function buildPower(els){
   const ways=els.filter(e=>e.type==='way'&&e.geometry).map(w=>({id:w.id,tags:w.tags||{},nodes:w.nodes||[],ll:w.geometry.map(g=>[g.lat,g.lon])}));
@@ -676,14 +690,11 @@ async function findSleep(){
   if(!ctr)return;slCenter=ctr;
   const q=`[out:json][timeout:30];nwr[tourism~"^(hotel|motel|guest_house|hostel|apartment|chalet|camp_site|caravan_site)$"](around:${slR*1000},${ctr[0]},${ctr[1]});out center tags;`;
   msg('Cerco strutture…');
-  for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)continue;const j=await r.json();
+  try{const j=await overpass(q,(i,n)=>{if(i>1)msg(`Server occupato, riprovo (${i}/${n})…`)});
       SL=(j.elements||[]).map((e,i)=>{const ll=e.type==='node'?[e.lat,e.lon]:e.center?[e.center.lat,e.center.lon]:null;return ll?{i,ll,tags:e.tags||{},d:dist(ctr,ll)}:null}).filter(Boolean).map((s,i)=>({...s,i}));
       drawSleep();openSleep();msg(SL.length?SL.length+' strutture trovate':'Nessuna struttura su OpenStreetMap: prova un raggio più grande o Google Maps');
       if(SL.length)map.fitBounds([ctr,...SL.map(s=>s.ll)],innerWidth>=900?{paddingTopLeft:[40,80],paddingBottomRight:[440,40],maxZoom:15}:{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*.62],maxZoom:15});
-      return}catch(e){}
-  }
-  msg('Ricerca strutture non disponibile ora');
+  }catch(e){openSleep();msg(BUSY+' Intanto c\'è “Cerca anche su Google Maps”.')}
 }
 function drawSleep(){
   gSleep.clearLayers();if(!slCenter)return;
@@ -713,7 +724,7 @@ function openSleepInfo(i){
 $('shS').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.a==='close'){closeSheets();return}
-  if(b.dataset.a==='find'){b.disabled=true;b.textContent='Cerco…';findSleep();return}
+  if(b.dataset.a==='find'){b.disabled=true;b.textContent='Cerco…';findSleep().finally(()=>{if(b.isConnected&&$('shS').classList.contains('open'))openSleep()});return}
   if(b.dataset.a==='hide'){SL=[];slCenter=null;drawSleep();openSleep();return}
   if(b.dataset.s!==undefined){const s=SL.find(x=>x.i===+b.dataset.s);map.setView(s.ll,Math.max(map.getZoom(),15));openSleepInfo(s.i)}
 });
