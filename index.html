@@ -114,13 +114,15 @@ table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px sol
 <input type="file" id="refF" accept=".kml,.kmz,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/json" hidden>
 <input type="file" id="impF" accept=".kml,application/vnd.google-earth.kml+xml,text/xml" hidden>
 <div id="msg"></div>
+<button id="upd" class="pri" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(84px + var(--st));z-index:2001;display:none;box-shadow:0 4px 16px #000a">Nuova versione disponibile · tocca per aggiornare</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='8';
+const APP_VER='2026-12-13b';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='9';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -404,11 +406,12 @@ function openTut(){
   <li>Per cambiare il numero di una postazione (per esempio far diventare P1 la P6) apri la sua scheda e modifica <b>Numero</b>: le altre scorrono di conseguenza. <b>Prossima</b> segue questo ordine.</li>
   <li>Dal <b>Menu</b>: linee elettriche di OpenStreetMap come aiuto, mappa satellite o stradale, Scarica/Importa KML.</li>
   <li><b>Linee OpenStreetMap</b>: tocca una linea bianca per vedere codice, tensione, terne e gestore (se mappati) e per tenere visibile <b>solo quella linea</b>; tocca un pallino rosso per il numero del sostegno. Sono dati non ufficiali.</li>
+  <li>Quando pubblico una modifica compare in alto <b>Nuova versione disponibile</b>: toccalo per aggiornare il sito.</li>
   <li><b>Salvare le linee</b>: dopo averle caricate (Menu → Carica linee elettriche) premi <b>Salva linee visualizzate</b>, oppure tocca una linea → <b>Salva questa linea</b>. Poi le accendi e spegni subito col pulsante <b>Linee</b> sulla mappa, sotto lo zoom, senza ricaricarle da OpenStreetMap.</li>
   <li>Nella scheda di ogni postazione scrivi quante <b>Campate</b> ha la zona: quando la segni come fatta vedi il totale delle campate fatte, anche in alto e nell'<b>Elenco</b>.</li>
   <li><b>Dormire</b>: cerca hotel, B&B, agriturismi e altre strutture vicino alla prossima zona da fare (o a una postazione, a te, al centro della mappa) entro il raggio scelto. Tocca una struttura per telefono, sito e Google Maps.</li>
   <li><b>Importa linea di riferimento</b> (Menu): carica il KML/KMZ/GeoJSON della tratta avuto dal committente. Appare in arancione con i nomi dei sostegni ed è il riferimento affidabile.</li></ol>
-  <p class="small">Novità: linee elettriche salvabili, con pulsante Linee per accenderle e spegnerle. Prima: numero di campate per zona con totale delle campate fatte; ricerca delle strutture dove dormire. Prima: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <p class="small">Novità: avviso automatico quando c'è una versione nuova del sito. Prima: linee elettriche salvabili, con pulsante Linee per accenderle e spegnerle. Prima: numero di campate per zona con totale delle campate fatte; ricerca delle strutture dove dormire. Prima: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
@@ -787,6 +790,13 @@ $('bSleep').onclick=()=>{$('shS').classList.contains('open')?closeSheets():openS
 $('bMe').onclick=()=>startGPS(true);
 $('bNext').onclick=()=>{const p=nextTarget();if(!p){msg(S.ps.some(x=>x.lat!=null)?'Tutte le zone sono fatte':'Nessuna postazione sulla mappa');return}routeTo(p)};
 
+// controllo aggiornamenti: il telefono tiene in memoria la pagina; se su GitHub c'è una versione più nuova propone di aggiornare
+async function checkUpdate(){
+  try{const t=await (await fetch('./?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER='([^']+)'/);
+    if(m&&m[1]!==APP_VER){await fetch('./',{cache:'reload'}).catch(()=>{});$('upd').style.display='flex'}}catch(e){}
+}
+$('upd').onclick=()=>location.reload();
+checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 render();
 if(pwsCount()&&ls.get('ic.pwVis')!=='0')showSaved(true);else updLinesBtn();
 if(ls.get('ic.tut')!==TUT_VER)openTut();
