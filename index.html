@@ -95,6 +95,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .vx{width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--c);box-shadow:0 1px 5px #000c}
 .vx.sel{background:var(--red);border-color:#fff;transform:scale(1.25)}
 .bed{width:28px;height:28px;border-radius:50%;background:#8b5cf6;border:2px solid #fff;display:grid;place-items:center;box-shadow:0 2px 6px #000b}
+.mew{position:relative;width:64px;height:64px}
+.mew .cone{position:absolute;inset:0;display:none;transform-origin:50% 50%;transition:transform .15s linear}
+.mew.hd .cone{display:block}
+.mew .me{position:absolute;left:22px;top:22px}
 .me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 0 #3b8bff88;animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #3b8bff88}70%{box-shadow:0 0 0 16px #3b8bff00}100%{box-shadow:0 0 0 0 #3b8bff00}}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + var(--sb));z-index:2000;background:#000e;color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:calc(100% - 24px);text-align:center}
@@ -124,8 +128,8 @@ table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px sol
 {
 // ================= dati =================
 const PAL=['#ffd21f','#00e5ff','#ff4fd8','#7dff4a','#ff8a1f','#b48cff','#ff3b3b','#4dffc3','#ffffff','#3b8bff'];
-const APP_VER='2026-12-14a';
-const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='10';
+const APP_VER='2026-12-14b';
+const KEY='ispezioneCampate.v2',OLD='ispezioneCampate.v1',TUT_VER='11';
 const DEF=[
  {link:'https://maps.app.goo.gl/F2P5Zf7KL22sammZ6'},
  {link:'https://maps.app.goo.gl/xZ2be1UY63EQ852o8',lat:44.471044,lng:12.128728},
@@ -404,7 +408,7 @@ function openTut(){
   <li><b>Postazione</b>: tocca il pulsante, poi tocca la mappa dove metti il mezzo. Riceve un nome (P1, P2…) e un colore.</li>
   <li>Subito dopo tocca la mappa sui vertici della zona delle campate. Ogni vertice nuovo si inserisce sul lato più vicino. Premi <b>Fine</b>.</li>
   <li>Tocca il mezzo per aprire la sua scheda: <b>Segna campate come fatte</b>, <b>Modifica zona</b> (trascina o elimina vertici, per esempio per togliere una campata), <b>Sposta mezzo</b>, <b>Percorso</b>.</li>
-  <li><b>Io</b> mostra la tua posizione in diretta (la prima volta il browser chiede il permesso).</li>
+  <li><b>Io</b> mostra la tua posizione in diretta (la prima volta il browser chiede il permesso) e, con il cono azzurro, la direzione in cui punta il telefono. Se il cono sbaglia, calibra la bussola muovendo il telefono a forma di 8.</li>
   <li><b>Percorso</b> (dalla scheda di una postazione): scegli dai menu a tendina la partenza (la tua posizione o un'altra postazione, per esempio P1) e l'arrivo (per esempio P3).</li>
   <li><b>Prossima</b> trova la prossima zona da fare e disegna il percorso; <b>Naviga con Google Maps</b> apre la navigazione vocale.</li>
   <li><b>Elenco</b> mostra tutte le zone, fatte e da fare, nell'ordine di lavoro.</li>
@@ -417,7 +421,7 @@ function openTut(){
   <li>Nella scheda di ogni postazione scrivi quante <b>Campate</b> ha la zona: quando la segni come fatta vedi il totale delle campate fatte, anche in alto e nell'<b>Elenco</b>.</li>
   <li><b>Dormire</b>: cerca hotel, B&B, agriturismi e altre strutture vicino alla prossima zona da fare (o a una postazione, a te, al centro della mappa) entro il raggio scelto. Tocca una struttura per telefono, sito e Google Maps.</li>
   <li><b>Importa linea di riferimento</b> (Menu): carica il KML/KMZ/GeoJSON della tratta avuto dal committente. Appare in arancione con i nomi dei sostegni ed è il riferimento affidabile.</li></ol>
-  <p class="small">Novità: installazione come app; Google Maps si apre senza chiudere il sito. Prima: avviso automatico quando c'è una versione nuova del sito. Prima: linee elettriche salvabili, con pulsante Linee per accenderle e spegnerle. Prima: numero di campate per zona con totale delle campate fatte; ricerca delle strutture dove dormire. Prima: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
+  <p class="small">Novità: il cono azzurro attorno alla tua posizione mostra dove punta il telefono. Prima: installazione come app; Google Maps si apre senza chiudere il sito. Prima: avviso automatico quando c'è una versione nuova del sito. Prima: linee elettriche salvabili, con pulsante Linee per accenderle e spegnerle. Prima: numero di campate per zona con totale delle campate fatte; ricerca delle strutture dove dormire. Prima: informazioni sulle linee e sui sostegni di OpenStreetMap, filtro “solo questa linea”, importazione della linea di riferimento del committente. Prima: il contatore conta solo le postazioni con il mezzo sulla mappa; in Elenco quelle senza posizione sono separate e si possono eliminare. Prima: percorso tra due postazioni scelte dai menu a tendina; avviso giallo più sottile in basso. Prima: numero delle postazioni modificabile dalla scheda. Versione precedente: vertici della zona inseriti a mano, stato fatta/da fare, posizione in diretta, percorso alla prossima zona, elenco zone. Le zone create con la versione precedente vengono convertite automaticamente.</p>
   <button class="pri" data-a="close">Ho capito</button></div>`;
   openSheet('tut');ls.set('ic.tut',TUT_VER);
 }
@@ -425,6 +429,32 @@ $('tut').addEventListener('click',e=>{if(e.target.closest('[data-a=close]'))clos
 
 // ================= posizione in diretta =================
 let myPos=null,watchId=null,meMk=null,meAcc=null,centerNext=false;
+// ---- direzione del telefono (bussola) ----
+let heading=null,compassOn=false,gpsHeading=null;
+function applyHeading(){const w=document.getElementById('meW');if(!w)return;const h=heading??gpsHeading;
+  if(h==null){w.classList.remove('hd');return}w.classList.add('hd');w.querySelector('.cone').style.transform=`rotate(${Math.round(h)}deg)`}
+function setHeading(h){if(!isFinite(h))return;h=(h%360+360)%360;
+  if(heading==null)heading=h;else{let d=h-heading;if(d>180)d-=360;if(d<-180)d+=360;heading=(heading+d*0.35+360)%360}applyHeading()}
+function onOrient(e){
+  let h=null;
+  if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading; // iPhone: già riferita al nord
+  else if(e.absolute&&typeof e.alpha==='number')h=360-e.alpha;           // Android: alpha assoluto
+  if(h==null)return;
+  const ang=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
+  setHeading(h+ang);
+}
+async function startCompass(){
+  if(compassOn)return;
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){msg('Senza permesso non posso mostrare la direzione');return}
+    }
+    if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',onOrient,true);
+    else addEventListener('deviceorientation',onOrient,true);
+    compassOn=true;
+    setTimeout(()=>{if(heading==null)msg('Bussola non disponibile: la direzione si vede solo quando ti muovi')},4000);
+  }catch(e){}
+}
 function startGPS(center){
   if(!navigator.geolocation){msg('Questo browser non dà la posizione');return}
   centerNext=center;
@@ -432,8 +462,10 @@ function startGPS(center){
   $('bMe').classList.add('on');
   watchId=navigator.geolocation.watchPosition(p=>{
     myPos=[p.coords.latitude,p.coords.longitude];
-    if(!meMk){meMk=L.marker(myPos,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]}),interactive:false,zIndexOffset:3000}).addTo(gMe);meAcc=L.circle(myPos,{radius:p.coords.accuracy,color:'#3b8bff',weight:1,fillOpacity:.1,interactive:false}).addTo(gMe)}
+    if(typeof p.coords.heading==='number'&&!isNaN(p.coords.heading)&&(p.coords.speed||0)>1)gpsHeading=p.coords.heading;
+    if(!meMk){meMk=L.marker(myPos,{icon:L.divIcon({className:'',html:'<div class="mew" id="meW"><svg class="cone" viewBox="0 0 64 64"><defs><radialGradient id="cg" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#3b8bff" stop-opacity=".75"/><stop offset="1" stop-color="#3b8bff" stop-opacity="0"/></radialGradient></defs><path d="M32 32 L14 2 A34 34 0 0 1 50 2 Z" fill="url(#cg)"/></svg><div class="me"></div></div>',iconSize:[64,64],iconAnchor:[32,32]}),interactive:false,zIndexOffset:3000}).addTo(gMe);meAcc=L.circle(myPos,{radius:p.coords.accuracy,color:'#3b8bff',weight:1,fillOpacity:.1,interactive:false}).addTo(gMe)}
     else{meMk.setLatLng(myPos);meAcc.setLatLng(myPos).setRadius(p.coords.accuracy)}
+    applyHeading();
     if(centerNext){map.setView(myPos,Math.max(map.getZoom(),16));centerNext=false}
   },err=>{msg(err.code===1?'Permesso posizione negato: abilitalo nelle impostazioni del sito':'Posizione non disponibile');$('bMe').classList.remove('on');navigator.geolocation.clearWatch(watchId);watchId=null},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
@@ -793,7 +825,7 @@ $('bList').onclick=()=>{$('shL').classList.contains('open')?closeSheets():openLi
 $('bMenu').onclick=()=>{$('shM').classList.contains('open')?closeSheets():openMenu()};
 $('bLines').onclick=()=>showSaved(!(pwSrc==='saved'&&gPower.getLayers().length));
 $('bSleep').onclick=()=>{$('shS').classList.contains('open')?closeSheets():openSleep()};
-$('bMe').onclick=()=>startGPS(true);
+$('bMe').onclick=()=>{startCompass();startGPS(true)};
 $('bNext').onclick=()=>{const p=nextTarget();if(!p){msg(S.ps.some(x=>x.lat!=null)?'Tutte le zone sono fatte':'Nessuna postazione sulla mappa');return}routeTo(p)};
 
 // installazione come app + link a Google Maps aperti direttamente nell'app Maps (Android) senza lasciare il sito
